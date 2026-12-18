@@ -1,0 +1,149 @@
+<p align="center">
+  <img src="build/icon.svg" width="96" height="96" alt="Transcodify icon" />
+</p>
+
+<h1 align="center">Transcodify</h1>
+
+<p align="center">
+  <strong>Convert anything. Upload nothing.</strong><br />
+  A calm, offline audio and video converter for Linux, powered by FFmpeg.
+</p>
+
+<p align="center">
+  <a href="https://github.com/balnaimi/Transcodify/actions/workflows/ci.yml"><img src="https://github.com/balnaimi/Transcodify/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+  <a href="https://github.com/balnaimi/Transcodify/actions/workflows/codeql.yml"><img src="https://github.com/balnaimi/Transcodify/actions/workflows/codeql.yml/badge.svg" alt="CodeQL status" /></a>
+  <a href="https://github.com/balnaimi/Transcodify/releases/latest"><img src="https://img.shields.io/github/v/release/balnaimi/Transcodify?label=release" alt="Latest release" /></a>
+  <a href="https://balnaimi.github.io/Transcodify/"><img src="https://img.shields.io/badge/website-GitHub%20Pages-c8f25a" alt="Website" /></a>
+</p>
+
+<p align="center">
+  <a href="https://balnaimi.github.io/Transcodify/">Website</a> ·
+  <a href="#download">Download</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/FORMATS.md">Formats</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+![Transcodify conversion queue](site/assets/screenshots/app-convert.png)
+
+Transcodify is a redesigned successor to Tahweel. It is a desktop application that bundles FFmpeg,
+runs every conversion on your machine, and keeps the controls close without turning the interface
+into a control panel.
+
+## Features
+
+- **36 checked output targets.** MP4, MKV, WebM, MOV, AVI, MPEG-TS, FLV, WMV, OGV, 3GP, GIF,
+  WebP, APNG, MP3, AAC, Opus, Vorbis, FLAC, WAV, AIFF, AC-3, E-AC-3, MP2, WMA, AMR, and ALAC.
+- **Remux without re-encoding.** Change the container in seconds when the source codecs fit.
+- **Hardware acceleration with a safe fallback.** VAAPI, NVENC, AMF, QSV, and VideoToolbox are
+  validated with a real test encode and fall back to CPU if anything fails.
+- **A queue you can trust.** Batch files, live progress, speed, ETA, cancel and retry. The queue
+  survives a restart.
+- **Sensible presets and precise controls.** Quality, resolution, framing, hardware mode, or a full
+  custom recipe.
+- **Target-size mode.** Ask for 15 MB and Transcodify derives the bitrate from duration, then
+  encodes in two passes to stay under the limit.
+- **Compare before you commit.** A built-in player switches between original and result, plays them
+  side by side, and measures quality with VMAF.
+- **A visible command line.** Every job shows the exact FFmpeg command with a copy button.
+- **English by default, Arabic when you want it.** The English interface is the default. The
+  complete Arabic interface is a standalone JSON resource in simple Modern Standard Arabic, with
+  full right-to-left layout.
+- **No account, no cloud, no telemetry.** The only network access is the optional update check
+  against GitHub Releases.
+
+## Download
+
+Get the latest AppImage from [GitHub Releases](https://github.com/balnaimi/Transcodify/releases).
+The release page publishes both `Transcodify-<version>.AppImage` and its `.sha256` file.
+
+```bash
+chmod +x Transcodify-*.AppImage
+./Transcodify-*.AppImage
+```
+
+Verify a download before running it:
+
+```bash
+sha256sum -c Transcodify-*.AppImage.sha256
+```
+
+The AppImage targets a modern 64-bit Linux desktop and includes the pinned FFmpeg engine, so no
+system FFmpeg installation is required. If the window cannot start because FUSE is unavailable,
+run the AppImage with `--appimage-extract-and-run`.
+
+## Development
+
+Requirements: Node.js 22 or later, npm, and network access for the first dependency and engine
+downloads.
+
+```bash
+npm ci
+npm run fetch:ffmpeg
+npm run dev
+```
+
+In development the app falls back to a system `ffmpeg` when the bundled engine has not been staged.
+
+| Command                      | Purpose                                                             |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `npm run dev`                | Start the Electron app with hot reload                              |
+| `npm run build`              | Build main, preload, and renderer bundles                           |
+| `npm run fetch:ffmpeg`       | Download and checksum-verify the pinned FFmpeg-Builds build         |
+| `npm test`                   | Run the unit and component test suite                               |
+| `npm run test:coverage`      | Run tests with V8 coverage                                          |
+| `npm run test:engine`        | Run the full conversion matrix (requires the bundled engine)        |
+| `npm run test:visual`        | Compare the core screens with the committed references              |
+| `npm run test:visual:update` | Refresh visual references after a reviewed layout change            |
+| `npm run package:linux`      | Build the Linux AppImage                                            |
+| `npm run lint`               | ESLint                                                              |
+| `npm run typecheck`          | TypeScript for main, preload, and renderer                          |
+| `npm run format:check`       | Check formatting with Prettier                                      |
+| `npm run gen:icon`           | Regenerate app icons and website brand assets from `build/icon.svg` |
+
+The visual check needs a display and either the bundled or a system FFmpeg. Use `xvfb-run` in
+headless CI if your environment has no display server.
+
+### Localization
+
+English copy lives in `src/renderer/src/locales/en.json`. Arabic copy lives only in
+`src/renderer/src/locales/ar.json` and is dynamically imported when the user chooses Arabic. Both
+files are checked for key parity and placeholder parity in `tests/locales.test.ts`. The website
+follows the same rule with `site/locales/en.json` and `site/locales/ar.json`.
+
+### Project layout
+
+```text
+src/main/       Electron main process, FFmpeg planning and conversion jobs
+src/preload/    Narrow contextBridge API
+src/renderer/   React interface, icons, styles, and locale resources
+src/shared/     Shared types and pure helpers
+tests/          Unit, component, engine, and visual tests
+site/           Static GitHub Pages site (no build step)
+docs/           Architecture and format reference
+.github/        Workflows, templates, Dependabot, CodeQL, and ownership
+build/          Brand icon sources and generated desktop icons
+```
+
+More detail is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
+[`docs/FORMATS.md`](docs/FORMATS.md).
+
+## Release process
+
+GitHub Actions builds and publishes releases from `v*` tags. Pushing a tag such as `v1.0.1` starts
+a test run, packages the AppImage with the bundled engine, generates its checksum, and creates the
+GitHub Release. The site is redeployed from `site/` on every push to `main`.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) first. Security reports should follow
+[`SECURITY.md`](SECURITY.md).
+
+## License
+
+Transcodify is source-available under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/):
+non-commercial use with attribution and share-alike. The bundled FFmpeg engine is licensed under
+the GPL; see [`THIRD-PARTY.md`](THIRD-PARTY.md) for licenses, attribution, and the full component
+list.

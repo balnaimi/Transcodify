@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#07110d" />
+    <title>Transcodify — Private, offline media conversion</title>
+    <meta
+      name="description"
+      content="Transcodify is a calm, offline audio and video converter for Linux. Bundled FFmpeg, hardware acceleration, a real queue, and no accounts or telemetry."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <link
+      rel="preload"
+      href="assets/fonts/sora-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="assets/fonts/inter-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Transcodify — Private, offline media conversion" />
+    <meta
+      property="og:description"
+      content="Convert anything. Upload nothing. A fast, offline audio and video converter for Linux with FFmpeg inside."
+    />
+    <meta property="og:url" content="https://balnaimi.github.io/Transcodify/" />
+    <meta property="og:image" content="https://balnaimi.github.io/Transcodify/assets/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Transcodify — Private, offline media conversion" />
+    <meta
+      name="twitter:description"
+      content="Convert anything. Upload nothing. A fast, offline audio and video converter for Linux with FFmpeg inside."
+    />
+    <meta
+      name="twitter:image"
+      content="https://balnaimi.github.io/Transcodify/assets/og-card.png"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Transcodify",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Linux",
+        "url": "https://balnaimi.github.io/Transcodify/",
+        "downloadUrl": "https://github.com/balnaimi/Transcodify/releases/latest",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "author": { "@type": "Person", "name": "balnaimi" }
+      }
+    </script>
+    <script src="main.js" defer></script>
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="Transcodify">
+          <img src="assets/logo.svg" alt="" width="36" height="36" />
+          <span>Transcodify</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary" data-i18n-aria-label="nav.label">
+          <a href="#features" data-i18n="nav.features">Features</a>
+          <a href="#workflow" data-i18n="nav.workflow">How it works</a>
+          <a href="#screenshots" data-i18n="nav.screenshots">Screenshots</a>
+          <a href="#download" data-i18n="nav.download">Download</a>
+        </nav>
+
+        <div class="header-actions">
+          <a
+            class="github-link"
+            href="https://github.com/balnaimi/Transcodify"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"
+              />
+            </svg>
+            <span data-i18n="nav.source">GitHub</span>
+          </a>
+          <button
+            class="language-button"
+            id="language-toggle"
+            type="button"
+            aria-label="Switch to Arabic"
+            data-i18n-aria-label="nav.switchLanguage"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path
+                d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"
+              />
+            </svg>
+            <span id="language-label">Arabic</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="hero-orb hero-orb-one" aria-hidden="true"></div>
+        <div class="hero-orb hero-orb-two" aria-hidden="true"></div>
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <span class="pill">
+              <span class="pill-dot" aria-hidden="true"></span>
+              <span data-i18n="hero.badge">Local-first media studio for Linux</span>
+            </span>
+            <h1>
+              <span data-i18n="hero.title">Convert anything.</span>
+              <span class="hero-highlight" data-i18n="hero.titleAccent">Upload nothing.</span>
+            </h1>
+            <p class="hero-lede" data-i18n="hero.lede">
+              Transcodify is a calm, fast audio and video converter for Linux. It ships with FFmpeg,
+              runs entirely on your machine, and never asks you to create an account.
+            </p>
+            <div class="hero-actions">
+              <a
+                class="button button-primary"
+                href="https://github.com/balnaimi/Transcodify/releases/latest"
+                data-download
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="17"
+                  height="17"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                </svg>
+                <span data-i18n="hero.download">Download for Linux</span>
+              </a>
+              <a
+                class="button button-secondary"
+                href="https://github.com/balnaimi/Transcodify"
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                <span data-i18n="hero.source">View the source</span>
+              </a>
+            </div>
+            <p class="hero-note" data-i18n="hero.note">
+              AppImage · English and Arabic · CC BY-NC-SA 4.0
+            </p>
+          </div>
+
+          <div class="hero-visual">
+            <figure class="app-frame">
+              <div class="window-bar" aria-hidden="true">
+                <span></span><span></span><span></span>
+                <div class="window-title">Transcodify</div>
+              </div>
+              <img
+                src="assets/screenshots/app-convert.png"
+                alt="The Transcodify conversion queue showing two videos and output settings"
+                data-i18n-alt="hero.imageAlt"
+                width="1200"
+                height="780"
+              />
+            </figure>
+            <div class="float-chip float-chip-local">
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+              </svg>
+              <span data-i18n="hero.chipLocal">No uploads</span>
+            </div>
+            <div class="float-chip float-chip-hardware">
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="6" y="6" width="12" height="12" rx="2" />
+                <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+              </svg>
+              <span data-i18n="hero.chipHardware">Hardware aware</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="At a glance" data-i18n-aria-label="stats.label">
+        <div class="container stats-grid">
+          <div class="stat">
+            <strong>36</strong>
+            <span data-i18n="stats.formats">Output targets</span>
+          </div>
+          <div class="stat">
+            <strong data-i18n="stats.localValue">100%</strong>
+            <span data-i18n="stats.local">On this device</span>
+          </div>
+          <div class="stat">
+            <strong data-i18n="stats.telemetryValue">0</strong>
+            <span data-i18n="stats.telemetry">Telemetry</span>
+          </div>
+          <div class="stat">
+            <strong data-i18n="stats.languagesValue">2</strong>
+            <span data-i18n="stats.languages">Interface languages</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow" data-i18n="features.eyebrow">Built for real work</span>
+            <h2 data-i18n="features.title">All the power, none of the noise.</h2>
+            <p data-i18n="features.lede">
+              A focused desktop tool for the conversions people actually do, from phone clips to
+              archive masters.
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-card feature-wide">
+              <div class="feature-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2" y="3" width="20" height="18" rx="2" />
+                  <path d="M7 3v18M17 3v18M2 9h5M2 15h5M17 9h5M17 15h5" />
+                </svg>
+              </div>
+              <div class="feature-copy">
+                <h3 data-i18n="features.formatsTitle">The full FFmpeg toolbox</h3>
+                <p data-i18n="features.formatsBody">
+                  MP4, MKV, WebM, MOV, AVI, MP3, FLAC, Opus and more: 36 checked output targets.
+                  Remux without re-encoding, crop to vertical, or extract only the audio.
+                </p>
+              </div>
+              <ul class="format-chips" aria-hidden="true">
+                <li>MP4</li>
+                <li>MKV</li>
+                <li>WebM</li>
+                <li>MOV</li>
+                <li>MP3</li>
+                <li>FLAC</li>
+                <li>Opus</li>
+                <li>AV1</li>
+              </ul>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="6" y="6" width="12" height="12" rx="2" />
+                  <rect x="9" y="9" width="6" height="6" />
+                  <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+                </svg>
+              </div>
+              <h3 data-i18n="features.hardwareTitle">Hardware when it helps</h3>
+              <p data-i18n="features.hardwareBody">
+                Transcodify probes VAAPI, NVENC, AMF, QSV and VideoToolbox with a real test encode,
+                then falls back to the CPU when needed.
+              </p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m12 2 9 5-9 5-9-5 9-5Z" />
+                  <path d="m3 12 9 5 9-5M3 17l9 5 9-5" />
+                </svg>
+              </div>
+              <h3 data-i18n="features.queueTitle">A queue that behaves</h3>
+              <p data-i18n="features.queueBody">
+                Add a batch, watch live speed and time remaining, cancel or retry one file. The
+                queue returns after a restart.
+              </p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 14 8.5 8.5M3.5 18a9 9 0 1 1 17 0" />
+                  <circle cx="12" cy="14" r="1.6" />
+                </svg>
+              </div>
+              <h3 data-i18n="features.sizeTitle">Land on a target size</h3>
+              <p data-i18n="features.sizeBody">
+                Set a limit such as 15 MB. The bitrate is calculated from the duration and encoded
+                in two passes to stay under it.
+              </p>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 12s4-8 10-8 10 8 10 8-4 8-10 8S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </div>
+              <h3 data-i18n="features.compareTitle">See the difference</h3>
+              <p data-i18n="features.compareBody">
+                Play the original and the result side by side, keep the same position, and measure
+                quality with VMAF.
+              </p>
+            </article>
+
+            <article class="feature-card feature-wide feature-privacy">
+              <div class="feature-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                </svg>
+              </div>
+              <div class="feature-copy">
+                <h3 data-i18n="features.privacyTitle">Private by architecture</h3>
+                <p data-i18n="features.privacyBody">
+                  No cloud, no accounts, no telemetry. Network access is limited to the optional
+                  update check against GitHub Releases.
+                </p>
+              </div>
+              <div class="privacy-stamp" aria-hidden="true">
+                <span class="privacy-dot"></span>
+                <span data-i18n="features.privacyStamp">Your files stay here.</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section workflow-section" id="workflow">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow" data-i18n="workflow.eyebrow">Three steps, no ceremony</span>
+            <h2 data-i18n="workflow.title">From file to finished, without the detour.</h2>
+            <p data-i18n="workflow.lede">
+              The defaults are sensible, the controls are precise, and every step stays on your
+              machine.
+            </p>
+          </div>
+          <div class="workflow-grid">
+            <article class="step">
+              <span class="step-number">01</span>
+              <h3 data-i18n="workflow.step1Title">Drop your media</h3>
+              <p data-i18n="workflow.step1Body">
+                Drag in video, audio, or animated images. Transcodify reads each file and offers
+                only the settings that can apply.
+              </p>
+            </article>
+            <article class="step">
+              <span class="step-number">02</span>
+              <h3 data-i18n="workflow.step2Title">Shape the recipe</h3>
+              <p data-i18n="workflow.step2Body">
+                Choose a platform preset, set a target size, adjust resolution, and pick CPU or
+                hardware acceleration.
+              </p>
+            </article>
+            <article class="step">
+              <span class="step-number">03</span>
+              <h3 data-i18n="workflow.step3Title">Convert and review</h3>
+              <p data-i18n="workflow.step3Body">
+                Start the queue, inspect the exact FFmpeg command, retry failures, or compare the
+                output in the built-in player.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="screenshots">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow" data-i18n="screenshots.eyebrow">A closer look</span>
+            <h2 data-i18n="screenshots.title">Quiet surfaces. Sharp controls.</h2>
+            <p data-i18n="screenshots.lede">
+              A dark-first studio that does not hide the details when you need them.
+            </p>
+          </div>
+          <div class="shots-grid">
+            <figure class="shot">
+              <img
+                src="assets/screenshots/app-convert.png"
+                alt="Conversion queue with live output settings"
+                data-i18n-alt="screenshots.convertAlt"
+                width="1200"
+                height="780"
+                loading="lazy"
+              />
+              <figcaption>
+                <strong data-i18n="screenshots.convertTitle">Queue at a glance</strong>
+                <span data-i18n="screenshots.convertBody"
+                  >Every file shows its target, progress, and status.</span
+                >
+              </figcaption>
+            </figure>
+            <figure class="shot">
+              <img
+                src="assets/screenshots/app-settings.png"
+                alt="Settings for the engine, output, appearance, and about sections"
+                data-i18n-alt="screenshots.settingsAlt"
+                width="1200"
+                height="780"
+                loading="lazy"
+              />
+              <figcaption>
+                <strong data-i18n="screenshots.settingsTitle">Settings without clutter</strong>
+                <span data-i18n="screenshots.settingsBody"
+                  >Engine diagnostics, naming, and appearance in one calm grid.</span
+                >
+              </figcaption>
+            </figure>
+            <figure class="shot">
+              <img
+                src="assets/screenshots/app-compare.png"
+                alt="Built-in player comparing the original and converted audio"
+                data-i18n-alt="screenshots.compareAlt"
+                width="1200"
+                height="780"
+                loading="lazy"
+              />
+              <figcaption>
+                <strong data-i18n="screenshots.compareTitle">Compare before you commit</strong>
+                <span data-i18n="screenshots.compareBody"
+                  >Play the original and result side by side.</span
+                >
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="section download-section" id="download">
+        <div class="container">
+          <div class="download-card">
+            <div class="download-copy">
+              <span class="eyebrow" data-i18n="download.eyebrow">Download</span>
+              <h2 data-i18n="download.title">Ready when you are.</h2>
+              <p data-i18n="download.lede">
+                Get Transcodify for Linux x64 as a single AppImage. No installer, no background
+                service, no account.
+              </p>
+              <div class="download-actions">
+                <a
+                  class="button button-primary"
+                  href="https://github.com/balnaimi/Transcodify/releases/latest"
+                  data-download
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="17"
+                    height="17"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                  </svg>
+                  <span data-i18n="download.button">Download AppImage</span>
+                </a>
+                <a
+                  class="button button-secondary"
+                  href="https://github.com/balnaimi/Transcodify/releases"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  data-i18n="download.releases"
+                >
+                  All releases
+                </a>
+              </div>
+              <p class="download-note" data-i18n="download.note">
+                Requires a modern Linux desktop on x64. A .sha256 file is published next to every
+                release.
+              </p>
+            </div>
+            <aside class="release-card">
+              <span class="release-label" data-i18n="download.latest">Latest release</span>
+              <strong id="latest-version">—</strong>
+              <code id="latest-file">Transcodify AppImage</code>
+              <a
+                href="https://github.com/balnaimi/Transcodify/releases/latest"
+                target="_blank"
+                rel="noreferrer noopener"
+                data-i18n="download.releaseLink"
+              >
+                Open on GitHub
+              </a>
+            </aside>
+          </div>
+          <p class="download-community">
+            <span data-i18n="download.community">Found a bug or have an idea?</span>
+            <a
+              href="https://github.com/balnaimi/Transcodify/issues"
+              target="_blank"
+              rel="noreferrer noopener"
+              data-i18n="download.issues"
+            >
+              Open an issue
+            </a>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://github.com/balnaimi/Transcodify/discussions"
+              target="_blank"
+              rel="noreferrer noopener"
+              data-i18n="download.discussions"
+            >
+              Join the discussion
+            </a>
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="#top">
+            <img src="assets/logo.svg" alt="" width="34" height="34" />
+            <span>Transcodify</span>
+          </a>
+          <p data-i18n="footer.tagline">Private media tools for everyday work.</p>
+        </div>
+        <div class="footer-column">
+          <h3 data-i18n="footer.product">Product</h3>
+          <a href="#features" data-i18n="footer.features">Features</a>
+          <a href="#workflow" data-i18n="footer.workflow">How it works</a>
+          <a href="#download" data-i18n="footer.download">Download</a>
+        </div>
+        <div class="footer-column">
+          <h3 data-i18n="footer.resources">Resources</h3>
+          <a
+            href="https://github.com/balnaimi/Transcodify"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.source"
+          >
+            Source code
+          </a>
+          <a
+            href="https://github.com/balnaimi/Transcodify/blob/main/CHANGELOG.md"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.changelog"
+          >
+            Changelog
+          </a>
+          <a
+            href="https://github.com/balnaimi/Transcodify/blob/main/docs/ARCHITECTURE.md"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.architecture"
+          >
+            Architecture
+          </a>
+          <a
+            href="https://github.com/balnaimi/Transcodify/blob/main/docs/FORMATS.md"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.formats"
+          >
+            Supported formats
+          </a>
+        </div>
+        <div class="footer-column">
+          <h3 data-i18n="footer.community">Community</h3>
+          <a
+            href="https://github.com/balnaimi/Transcodify/issues"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.issues"
+          >
+            Issues
+          </a>
+          <a
+            href="https://github.com/balnaimi/Transcodify/discussions"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.discussions"
+          >
+            Discussions
+          </a>
+          <a
+            href="https://github.com/balnaimi/Transcodify/security/policy"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.security"
+          >
+            Security
+          </a>
+        </div>
+        <div class="footer-column">
+          <h3 data-i18n="footer.legal">Legal</h3>
+          <a
+            href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.license"
+          >
+            License
+          </a>
+          <a
+            href="https://github.com/balnaimi/Transcodify/blob/main/THIRD-PARTY.md"
+            target="_blank"
+            rel="noreferrer noopener"
+            data-i18n="footer.thirdParty"
+          >
+            Third-party notices
+          </a>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <span data-i18n="footer.copyright"
+          >© 2026 Transcodify. Built by balnaimi with FFmpeg, Electron, and React.</span
+        >
+        <span data-i18n="footer.licenseNote">Source available under CC BY-NC-SA 4.0.</span>
+      </div>
+    </footer>
+  </body>
+</html>

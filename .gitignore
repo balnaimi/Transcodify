@@ -1,0 +1,48 @@
+node_modules
+out
+dist
+release
+.npm-cache
+.npm-logs
+.npm-install.log
+.electron-cache
+.electron-install.log
+.cache
+coverage
+.playwright-browsers
+*.log
+
+# Bundled FFmpeg engine (staged by scripts/fetch-ffmpeg.mjs)
+build/ffmpeg/
+build/.ffmpeg-cache/
+build/.ffmpeg-extract/
+
+# Local test scratch space and visual capture output
+tests/.tmp/
+tests/.matrix/
+.electron-config/
+.cache-root/
+.shots/
+
+# Local sample media (never commit copyrighted content)
+Samples/
+
+# Secrets — never commit
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa
+id_rsa.pub
+id_ed25519
+id_ed25519.pub
+
+# Private or unnecessary artifacts
+backups/
+*.bak
+*.zip
+*.tar.gz
+*.tar.xz
+.DS_Store

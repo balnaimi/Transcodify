@@ -1,0 +1,654 @@
+import path from 'path'
+import { SIZE_COMPENSATION, abrLimits, targetVideoBitrateKbps } from './bitrate'
+import type {
+  AccelKind,
+  ConvertOptions,
+  EngineInfo,
+  MediaInfo,
+  OutputTarget,
+  QualityPreset,
+  ResolutionPreset
+} from '../../shared/types'
+
+// Command planning: turns a target + quality + detected engine into the exact
+// ffmpeg argument vector. Pure (no filesystem access except the injected `exists`
+// callback) so every mapping stays unit-testable.
+
+export interface QualityLevel {
+  /** CRF for x264/x265/AV1/VP9. 0 = lossless. */
+  crf: number
+  /** x264/x265 -preset */
+  preset: string
+  /** SVT-AV1 -preset (0..13, higher = faster) */
+  svtPreset: string
+  audioKbps: number
+  /** VideoToolbox -q:v (1..100, higher = better) */
+  vtQuality: number
+  /** -q:v for MPEG-4/MPEG-2 style encoders (lower = better) */
+  qscale: number
+  /** ProRes profile index: 0 proxy, 1 LT, 2 SQ(422), 3 HQ(422 HQ), 4 4444 */
+  proresProfile: string
+}
+
+export const QUALITY_LEVELS: Record<QualityPreset, QualityLevel> = {
+  lossless: {
+    crf: 0,
+    preset: 'medium',
+    svtPreset: '6',
+    audioKbps: 0,
+    vtQuality: 100,
+    qscale: 1,
+    proresProfile: '4'
+  },
+  high: {
+    crf: 18,
+    preset: 'slow',
+    svtPreset: '4',
+    audioKbps: 256,
+    vtQuality: 75,
+    qscale: 3,
+    proresProfile: '3'
+  },
+  balanced: {
+    crf: 23,
+    preset: 'medium',
+    svtPreset: '8',
+    audioKbps: 192,
+    vtQuality: 60,
+    qscale: 5,
+    proresProfile: '2'
+  },
+  small: {
+    crf: 28,
+    preset: 'fast',
+    svtPreset: '10',
+    audioKbps: 128,
+    vtQuality: 45,
+    qscale: 8,
+    proresProfile: '0'
+  }
+}
+
+const RESOLUTION_HEIGHTS: Record<ResolutionPreset, number | null> = {
+  source: null,
+  '2160': 2160,
+  '1440': 1440,
+  '1080': 1080,
+  '720': 720,
+  '480': 480,
+  '360': 360
+}
+
+export function resolutionHeight(preset: ResolutionPreset): number | null {
+  return RESOLUTION_HEIGHTS[preset] ?? null
+}
+
+/** Containers that benefit from an ISO-BMFF faststart move. */
+const FASTSTART_CONTAINERS = new Set(['mp4', 'mov', 'ipod', '3gp'])
+/** Haali/Apple-compatible HEVC tag for MP4-style containers. */
+const HVC1_CONTAINERS = new Set(['mp4', 'mov', 'ipod'])
+/** Containers that can carry an attached picture (cover art). */
+const COVER_CONTAINERS = new Set(['mp3', 'ipod', 'mp4', 'mov', 'matroska', 'flac'])
+
+function videoMap(media: MediaInfo | null): string {
+  return media?.video ? `0:${media.video.index}` : '0:v:0?'
+}
+
+function audioMap(media: MediaInfo | null): string {
+  return media?.audio ? `0:${media.audio.index}` : '0:a:0?'
+}
+
+/** How the encoder is driven: constant quality or an exact size budget. */
+interface RateControl {
+  mode: 'quality' | 'size'
+  /** Video bitrate in kbit/s, only used in size mode. */
+  videoKbps: number
+  /** 0 = single pass, 1 = analysis pass, 2 = final pass. */
+  pass: 0 | 1 | 2
+  logFile: string
+}
+
+export interface PlanRequest {
+  inputPath: string
+  outputPath: string
+  media: MediaInfo | null
+  target: OutputTarget
+  options: ConvertOptions
+  engine: EngineInfo
+}
+
+export interface Plan {
+  args: string[]
+  /** Analysis pass that must run before `args` (two-pass size targeting). */
+  prePassArgs?: string[]
+  /** Which encoder/accel the plan ended up using (for the UI). */
+  accel: AccelKind
+  videoEncoder: string | null
+  audioEncoder: string | null
+  notes: string[]
+}
+
+/** Pick the best working hardware accelerator for a codec family. */
+export function pickAccelerator(
+  engine: EngineInfo,
+  family: OutputTarget['family']
+): { kind: AccelKind; encoder: string } | null {
+  if (!family) return null
+  const order: AccelKind[] = ['vaapi', 'nvenc', 'amf', 'qsv', 'videotoolbox']
+  for (const kind of order) {
+    const hit = engine.hardware.accelerators.find(
+      (a) => a.family === family && a.kind === kind && a.works
+    )
+    if (hit) return { kind: hit.kind, encoder: hit.encoder }
+  }
+  return null
+}
+
+function videoArgs(
+  encoder: string,
+  accel: AccelKind,
+  q: QualityLevel,
+  quality: QualityPreset,
+  container: string,
+  family: OutputTarget['family'],
+  rate: RateControl
+): string[] {
+  const args: string[] = ['-c:v', encoder]
+  const sizeMode = rate.mode === 'size'
+  const twoPassEncoders = encoder === 'libx264' || encoder === 'libx265'
+  const supportsSize = !['prores_ks', 'dnxhd', 'ffv1', 'gif', 'libwebp_anim', 'apng'].includes(
+    encoder
+  )
+  const useBitrate = sizeMode && supportsSize
+  const passArgs = (): string[] => {
+    if (!useBitrate || !twoPassEncoders || rate.pass === 0) return []
+    return ['-pass', String(rate.pass), '-passlogfile', rate.logFile]
+  }
+
+  switch (accel) {
+    case 'vaapi':
+      args.push('-qp', String(q.crf))
+      break
+    case 'nvenc':
+      args.push('-preset', 'p5', '-rc', 'vbr', '-cq', String(q.crf), '-b:v', '0')
+      if (family !== 'av1') args.push('-spatial-aq', '1')
+      break
+    case 'qsv':
+      args.push('-global_quality', String(q.crf), '-preset', 'medium')
+      break
+    case 'amf':
+      args.push(
+        '-usage',
+        'transcoding',
+        '-quality',
+        'balanced',
+        '-rc',
+        'cqp',
+        '-qp_i',
+        String(q.crf),
+        '-qp_p',
+        String(q.crf),
+        '-qp_b',
+        String(q.crf)
+      )
+      break
+    case 'videotoolbox':
+      args.push('-q:v', String(q.vtQuality))
+      break
+    default:
+      break
+  }
+
+  if (useBitrate) {
+    // Strip the quality flags added above: bitrate control replaces them.
+    const qualityFlags = new Set([
+      '-qp',
+      '-cq',
+      '-global_quality',
+      '-q:v',
+      '-qp_i',
+      '-qp_p',
+      '-qp_b',
+      '-rc',
+      '-spatial-aq',
+      '-usage',
+      '-quality',
+      '-qscale'
+    ])
+    for (let index = args.length - 1; index >= 2; index--) {
+      if (qualityFlags.has(args[index - 1])) args.splice(index - 1, 2)
+    }
+    const { maxrate, bufsize } = abrLimits(rate.videoKbps)
+    // Peak caps keep an incompressible scene from blowing past the size limit.
+    args.push('-b:v', `${rate.videoKbps}k`, '-maxrate', `${maxrate}k`, '-bufsize', `${bufsize}k`)
+    if (encoder === 'libx264' || encoder === 'libx265') {
+      args.push('-preset', q.preset, '-pix_fmt', 'yuv420p')
+    }
+    if (encoder === 'libsvtav1') args.push('-preset', q.svtPreset, '-pix_fmt', 'yuv420p')
+    if (encoder === 'libvpx-vp9') args.push('-row-mt', '1', '-deadline', 'good')
+    args.push(...passArgs())
+  } else if (accel === 'cpu') {
+    switch (encoder) {
+      case 'libx264':
+      case 'libx265':
+        args.push(
+          '-preset',
+          q.preset,
+          '-crf',
+          String(q.crf),
+          '-pix_fmt',
+          quality === 'lossless' ? 'yuv444p' : 'yuv420p'
+        )
+        break
+      case 'libsvtav1':
+        args.push('-preset', q.svtPreset, '-crf', String(q.crf), '-pix_fmt', 'yuv420p')
+        break
+      case 'libaom-av1':
+        args.push('-crf', String(q.crf), '-b:v', '0', '-cpu-used', '6', '-row-mt', '1')
+        break
+      case 'libvpx-vp9':
+        args.push('-crf', String(q.crf), '-b:v', '0', '-row-mt', '1', '-deadline', 'good')
+        break
+      case 'libvpx':
+        args.push('-crf', String(q.crf), '-b:v', '2M', '-deadline', 'good')
+        break
+      case 'libxvid':
+      case 'mpeg4':
+      case 'mpeg2video':
+      case 'wmv2':
+        args.push('-q:v', String(q.qscale))
+        break
+      case 'prores_ks':
+        args.push(
+          '-profile:v',
+          q.proresProfile,
+          '-pix_fmt',
+          q.proresProfile === '4' ? 'yuva444p10le' : 'yuv422p10le'
+        )
+        break
+      case 'dnxhd':
+        args.push('-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p')
+        break
+      case 'ffv1':
+        args.push('-level', '3', '-g', '1', '-pix_fmt', 'yuv420p')
+        break
+      case 'libtheora':
+        args.push('-q:v', String(Math.max(1, 11 - q.qscale)))
+        break
+      case 'gif':
+      case 'libwebp_anim':
+      case 'apng':
+        // Animated image encoders take no quality flags; the filter chain drives them.
+        break
+      default:
+        break
+    }
+  }
+
+  if (HVC1_CONTAINERS.has(container) && (encoder === 'libx265' || encoder.includes('hevc'))) {
+    args.push('-tag:v', 'hvc1')
+  }
+  return args
+}
+
+function audioArgs(encoder: string, q: QualityLevel): string[] {
+  switch (encoder) {
+    case 'aac':
+      return ['-c:a', 'aac', '-b:a', `${q.audioKbps || 512}k`]
+    case 'libfdk_aac':
+      return ['-c:a', 'libfdk_aac', '-vbr', '5']
+    case 'libmp3lame':
+      return ['-c:a', 'libmp3lame', '-b:a', `${q.audioKbps || 320}k`]
+    case 'libopus':
+      return ['-c:a', 'libopus', '-b:a', `${q.audioKbps || 256}k`]
+    case 'libvorbis':
+      return [
+        '-c:a',
+        'libvorbis',
+        '-q:a',
+        q.audioKbps >= 256 ? '8' : q.audioKbps >= 192 ? '6' : '3'
+      ]
+    case 'flac':
+      return ['-c:a', 'flac', '-compression_level', '8']
+    case 'alac':
+      return ['-c:a', 'alac']
+    case 'ac3':
+      return ['-c:a', 'ac3', '-b:a', '640k']
+    case 'eac3':
+      return ['-c:a', 'eac3', '-b:a', '640k']
+    case 'mp2':
+      return ['-c:a', 'mp2', '-b:a', '384k']
+    case 'wmav2':
+      return ['-c:a', 'wmav2', '-b:a', '192k']
+    case 'libopencore_amrnb':
+      return ['-c:a', 'libopencore_amrnb', '-b:a', '12.2k', '-ar', '8000', '-ac', '1']
+    case 'pcm_s16le':
+    case 'pcm_s24le':
+    case 'pcm_s16be':
+      return ['-c:a', encoder]
+    default:
+      return ['-c:a', encoder]
+  }
+}
+
+/** Build the `-vf` filter chain for the requested scale/upload/animated-image case. */
+export function buildFilters(
+  target: OutputTarget,
+  options: ConvertOptions,
+  accel: AccelKind,
+  alignEven = false
+): string[] {
+  const height = resolutionHeight(options.resolution)
+  const filters: string[] = []
+
+  if (target.family === 'gif') {
+    const width = height ? Math.round((height * 16) / 9) : 480
+    filters.push(
+      `fps=15,scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256[p];[b][p]paletteuse=dither=bayer`
+    )
+    return filters
+  }
+
+  // `trunc(.../2)*2` keeps both dimensions even: yuv420p based encoders (x264, x265,
+  // VP9, MPEG, Xvid, WMV, Theora) refuse odd sizes, and sources with odd dimensions
+  // are more common than they should be.
+  // Vertical video for social presets: centre-crop to 9:16, then scale.
+  if (options.aspect === 'vertical') {
+    filters.push('crop=min(iw\\,ih*9/16):min(ih\\,iw*16/9)')
+  }
+
+  if (height !== null) filters.push(`scale=-2:trunc(min(ih\\,${height})/2)*2`)
+  else if (alignEven || options.aspect === 'vertical') {
+    if (options.aspect !== 'vertical') filters.push('scale=trunc(iw/2)*2:trunc(ih/2)*2')
+  }
+
+  if (accel === 'vaapi') filters.push('format=nv12', 'hwupload')
+  else if (accel === 'qsv') filters.push('format=nv12', 'hwupload=extra_hw_frames=64')
+
+  return filters
+}
+
+function globalAccelArgs(accel: AccelKind, engine: EngineInfo): string[] {
+  switch (accel) {
+    case 'vaapi': {
+      const device = engine.hardware.vaapiDevice
+      return device ? ['-vaapi_device', device] : []
+    }
+    case 'qsv':
+      return ['-init_hw_device', 'qsv=hw', '-filter_hw_device', 'hw']
+    default:
+      return []
+  }
+}
+
+export function buildPlan(req: PlanRequest): Plan {
+  const { target, options, engine, media } = req
+  const q = QUALITY_LEVELS[options.quality]
+  const notes: string[] = []
+
+  const head = [
+    '-hide_banner',
+    '-nostdin',
+    '-loglevel',
+    'error',
+    '-progress',
+    'pipe:1',
+    '-nostats',
+    '-y',
+    '-i',
+    req.inputPath
+  ]
+
+  const acceleratorsDisabled = options.hardware === 'cpu' || target.lossless
+  const picked = acceleratorsDisabled ? null : pickAccelerator(engine, target.family)
+  const accel: AccelKind = picked ? picked.kind : 'cpu'
+  const videoEncoder = target.videoEncoder ? (picked ? picked.encoder : target.videoEncoder) : null
+  const audioEncoder = target.audioEncoder
+
+  if (picked) notes.push(`hardware: ${picked.kind} (${picked.encoder})`)
+  else if (!acceleratorsDisabled && target.family) notes.push('hardware: not available, using CPU')
+
+  const isAudioOnly = target.group === 'audio'
+  const logFile = `${req.outputPath}.passlog`
+
+  // --- size targeting -------------------------------------------------------
+  const durationSec = media?.durationSec ?? 0
+  const sizeTargetMb = options.sizeTargetMb
+  const sizeMode =
+    sizeTargetMb != null &&
+    sizeTargetMb > 0 &&
+    !options.remux &&
+    !isAudioOnly &&
+    !target.lossless &&
+    durationSec > 0
+
+  // Keep the audio track small enough to leave room for video at tiny targets.
+  const audioKbps = sizeMode ? Math.min(q.audioKbps || 192, 192) : q.audioKbps
+  const sizedQuality: QualityLevel = { ...q, audioKbps }
+
+  let options_: ConvertOptions = options
+  let rate: RateControl = { mode: 'quality', videoKbps: 0, pass: 0, logFile }
+  if (sizeMode && sizeTargetMb != null) {
+    const videoKbps = targetVideoBitrateKbps({
+      targetMb: sizeTargetMb,
+      durationSec,
+      audioKbps,
+      compensation: SIZE_COMPENSATION
+    })
+    const twoPass = videoEncoder === 'libx264' || videoEncoder === 'libx265'
+    rate = { mode: 'size', videoKbps, pass: twoPass ? 2 : 0, logFile }
+    notes.push(
+      `size target: ${sizeTargetMb} MB -> video ${videoKbps} kbit/s${twoPass ? ' (two-pass)' : ' (single pass)'}`
+    )
+    if (!twoPass) notes.push('size target: encoder does not support two-pass, using ABR')
+    options_ = options
+  } else if (sizeTargetMb != null && sizeTargetMb > 0) {
+    notes.push('size target ignored: needs a video stream, a duration and no remux')
+  }
+
+  // --- maps -----------------------------------------------------------------
+  const keepCover = isAudioOnly && media?.coverArt != null && COVER_CONTAINERS.has(target.container)
+  const maps = isAudioOnly
+    ? [audioMap(media), ...(keepCover && media?.coverArt ? [`0:${media.coverArt.index}`] : [])]
+    : [videoMap(media), audioMap(media)]
+  const mapArgs = maps.flatMap((value) => ['-map', value])
+
+  // --- sections -------------------------------------------------------------
+  const videoSection: string[] = []
+  const audioSection: string[] = []
+  const tail: string[] = []
+  const bodyArgs: string[] = []
+  const oddSized =
+    media?.video != null &&
+    ((media.video.width ?? 0) % 2 !== 0 || (media.video.height ?? 0) % 2 !== 0)
+  const filters = buildFilters(target, options_, accel, oddSized)
+
+  /** Video side of the command for one pass (2 = final pass). */
+  const videoPart = (pass: 0 | 1 | 2): string[] => {
+    const section: string[] = []
+    if (isAudioOnly) {
+      if (keepCover) section.push('-c:v', 'copy', '-disposition:v:0', 'attached_pic')
+      else section.push('-vn')
+      return section
+    }
+    section.push(...globalAccelArgs(accel, engine))
+    if (videoEncoder && (!media || media.video)) {
+      section.push(
+        ...videoArgs(videoEncoder, accel, q, options.quality, target.container, target.family, {
+          ...rate,
+          pass
+        })
+      )
+    }
+    if (filters.length > 0) section.push('-vf', filters.join(','))
+    return section
+  }
+
+  if (options.remux) {
+    bodyArgs.push(...mapArgs, '-c', 'copy')
+    notes.push('remux: streams copied without re-encoding')
+    if (isAudioOnly && !keepCover) videoSection.push('-vn')
+  } else if (isAudioOnly) {
+    bodyArgs.push(...mapArgs, '-sn', '-dn')
+    videoSection.push(...videoPart(0))
+    if (audioEncoder) audioSection.push(...audioArgs(audioEncoder, sizedQuality))
+  } else {
+    bodyArgs.push(...mapArgs, '-sn', '-dn')
+    videoSection.push(...videoPart(rate.pass))
+    if (audioEncoder && (!media || media.audio)) {
+      audioSection.push(...audioArgs(audioEncoder, sizedQuality))
+    } else if (!audioEncoder) {
+      audioSection.push('-an')
+    }
+  }
+
+  if (FASTSTART_CONTAINERS.has(target.container)) tail.push('-movflags', '+faststart')
+  if (target.family === 'gif') tail.push('-loop', '0')
+
+  // Always state the container: extension inference picks image2 for ".png" (APNG
+  // target) and can silently produce a frame sequence instead.
+  const args = [
+    ...head,
+    ...bodyArgs,
+    ...videoSection,
+    ...audioSection,
+    ...tail,
+    '-f',
+    target.container,
+    req.outputPath
+  ]
+
+  const prePassArgs =
+    rate.mode === 'size' && rate.pass === 2
+      ? [...head, ...bodyArgs, ...videoPart(1), '-an', '-f', 'null', '-']
+      : undefined
+
+  return { args, prePassArgs, accel, videoEncoder, audioEncoder, notes }
+}
+
+export interface OutputPathRequest {
+  inputPath: string
+  template: string
+  targetId: string
+  extension: string
+  outputDir: string | null
+  collision: 'rename' | 'overwrite' | 'skip'
+  exists: (candidate: string) => boolean
+}
+
+export interface OutputPathResult {
+  path: string
+  skip: boolean
+}
+
+/** Direction/format control characters that could spoof a file name in the UI. */
+const BIDI_CONTROLS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
+
+/** UTF-8 length of a single code point, without depending on Buffer. */
+function utf8Length(char: string): number {
+  const code = char.codePointAt(0) ?? 0
+  if (code <= 0x7f) return 1
+  if (code <= 0x7ff) return 2
+  if (code <= 0xffff) return 3
+  return 4
+}
+
+/** Clamp a string to a UTF-8 byte budget (file systems limit names to 255 bytes). */
+function clampBytes(value: string, maxBytes: number): string {
+  let out = ''
+  let bytes = 0
+  for (const char of value) {
+    const size = utf8Length(char)
+    if (bytes + size > maxBytes) break
+    out += char
+    bytes += size
+  }
+  return out
+}
+
+/** Strip characters that must never end up in a generated file name. */
+export function sanitizeSegment(value: string): string {
+  const printable = Array.from(value)
+    .map((char) => {
+      const code = char.charCodeAt(0)
+      // Control characters (newlines, tabs, NUL) become spaces so the words around
+      // them do not get glued together.
+      return code <= 31 || code === 127 ? ' ' : char
+    })
+    .join('')
+  return clampBytes(
+    printable
+      .replace(BIDI_CONTROLS, '')
+      .replace(/[/\\:*?"<>|]/g, '')
+      .replace(/\.{2,}/g, '.')
+      .replace(/\.+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 120),
+    // Leaves room for the extension and a " (12)" suffix under the 255-byte limit.
+    180
+  )
+}
+
+export function applyTemplate(
+  template: string,
+  parts: { name: string; preset: string; date: string; ext: string }
+): string {
+  const raw = (template || '{name}')
+    .replace(/\{name\}/g, parts.name)
+    .replace(/\{preset\}/g, parts.preset)
+    .replace(/\{date\}/g, parts.date)
+    .replace(/\{ext\}/g, parts.ext)
+  return sanitizeSegment(raw)
+}
+
+/**
+ * Resolve the destination file, honouring the naming template and the collision
+ * policy. Never returns the source path itself: overwriting the input is refused.
+ */
+export function resolveOutputPath(req: OutputPathRequest): OutputPathResult {
+  const dir = req.outputDir && req.outputDir.trim() ? req.outputDir : path.dirname(req.inputPath)
+  const fileName = path.basename(req.inputPath)
+  const base = fileName.replace(/\.[^.]+$/, '')
+  const date = new Date().toISOString().slice(0, 10)
+  const safe =
+    applyTemplate(req.template, {
+      name: base,
+      preset: req.targetId,
+      date,
+      ext: req.extension
+    }) || base
+
+  const build = (suffix: string): string => path.join(dir, `${safe}${suffix}.${req.extension}`)
+
+  let candidate = build('')
+  if (path.resolve(candidate) === path.resolve(req.inputPath)) candidate = build(' (1)')
+
+  if (path.resolve(candidate) !== path.resolve(req.inputPath)) {
+    if (!req.exists(candidate) || req.collision === 'overwrite') {
+      return { path: candidate, skip: false }
+    }
+  }
+
+  if (req.collision === 'skip') return { path: candidate, skip: true }
+
+  let n = 1
+  while (n < 10000) {
+    const next = build(` (${n})`)
+    if (path.resolve(next) !== path.resolve(req.inputPath) && !req.exists(next)) {
+      return { path: next, skip: false }
+    }
+    n++
+  }
+  return { path: build(` (${Date.now()})`), skip: false }
+}
+
+function shellQuote(value: string): string {
+  if (value.length > 0 && /^[A-Za-z0-9_@%+=:,./-]+$/.test(value)) return value
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
+
+/** Human readable command line, for the "copy command" action and error reports. */
+export function formatCommand(binary: string, args: string[]): string {
+  return [binary, ...args].map(shellQuote).join(' ')
+}

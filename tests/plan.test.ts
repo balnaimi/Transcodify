@@ -1,0 +1,430 @@
+import { describe, it, expect } from 'vitest'
+import {
+  applyTemplate,
+  buildFilters,
+  buildPlan,
+  formatCommand,
+  pickAccelerator,
+  QUALITY_LEVELS,
+  resolveOutputPath,
+  sanitizeSegment
+} from '../src/main/ffmpeg/plan'
+import { findTarget } from '../src/main/ffmpeg/catalog'
+import type {
+  ConvertOptions,
+  EngineInfo,
+  MediaInfo,
+  MediaStreamInfo,
+  OutputTarget
+} from '../src/shared/types'
+
+function stream(type: MediaStreamInfo['type'], codec: string): MediaStreamInfo {
+  return {
+    index: 0,
+    type,
+    codec,
+    codecLong: '',
+    profile: '',
+    width: type === 'video' ? 1920 : null,
+    height: type === 'video' ? 1080 : null,
+    fps: type === 'video' ? 30 : null,
+    pixelFormat: type === 'video' ? 'yuv420p' : '',
+    sampleRate: type === 'audio' ? 48000 : null,
+    channels: type === 'audio' ? 2 : null,
+    channelLayout: type === 'audio' ? 'stereo' : '',
+    bitRate: null,
+    language: '',
+    title: '',
+    isDefault: true,
+    attachedPic: false
+  }
+}
+
+function media(overrides: Partial<MediaInfo> = {}): MediaInfo {
+  const video = stream('video', 'h264')
+  const audio = stream('audio', 'aac')
+  return {
+    path: '/in/movie.mkv',
+    name: 'movie.mkv',
+    sizeBytes: 1024,
+    durationSec: 120,
+    formatName: 'matroska',
+    formatLongName: 'Matroska',
+    bitRate: 0,
+    streams: [video, audio],
+    video,
+    audio,
+    coverArt: null,
+    subtitleCount: 0,
+    error: null,
+    ...overrides
+  }
+}
+
+function engine(overrides: Partial<EngineInfo> = {}): EngineInfo {
+  return {
+    available: true,
+    source: 'bundled',
+    ffmpegPath: '/opt/ffmpeg',
+    ffprobePath: '/opt/ffprobe',
+    version: 'n8.1',
+    videoEncoders: [
+      'libx264',
+      'libx265',
+      'libsvtav1',
+      'libvpx-vp9',
+      'prores_ks',
+      'ffv1',
+      'mpeg2video',
+      'wmv2',
+      'libxvid',
+      'libtheora',
+      'gif',
+      'libwebp_anim',
+      'apng',
+      'h264_vaapi'
+    ],
+    audioEncoders: [
+      'aac',
+      'libmp3lame',
+      'libopus',
+      'libvorbis',
+      'flac',
+      'pcm_s16le',
+      'pcm_s24le',
+      'pcm_s16be',
+      'mp2',
+      'wmav2',
+      'alac'
+    ],
+    muxers: [
+      'mp4',
+      'matroska',
+      'webm',
+      'mov',
+      'avi',
+      'mpeg',
+      'mpegts',
+      'flv',
+      'asf',
+      'ogg',
+      '3gp',
+      'gif',
+      'webp',
+      'apng',
+      'ipod',
+      'mp3',
+      'flac',
+      'wav',
+      'aiff',
+      'opus',
+      'ac3',
+      'eac3',
+      'mp2',
+      'amr'
+    ],
+    hardware: {
+      vaapiDevice: '/dev/dri/renderD128',
+      hwaccels: ['vaapi'],
+      accelerators: [],
+      detectedAt: 0
+    },
+    error: null,
+    ...overrides
+  }
+}
+
+function options(overrides: Partial<ConvertOptions> = {}): ConvertOptions {
+  return {
+    targetId: 'mp4-h264',
+    quality: 'balanced',
+    resolution: 'source',
+    hardware: 'cpu',
+    remux: false,
+    ...overrides
+  }
+}
+
+function targetFor(eng: EngineInfo, id: string): OutputTarget {
+  const target = findTarget(eng, id)
+  if (!target) throw new Error(`missing target ${id}`)
+  return target
+}
+
+function planFor(
+  eng: EngineInfo,
+  targetId: string,
+  opts: Partial<ConvertOptions> = {},
+  mediaInfo: MediaInfo | null = media()
+) {
+  return buildPlan({
+    inputPath: '/in/movie.mkv',
+    outputPath: '/out/movie.mp4',
+    media: mediaInfo,
+    target: targetFor(eng, targetId),
+    options: options({ targetId, ...opts }),
+    engine: eng
+  })
+}
+
+describe('buildPlan', () => {
+  it('builds an H.264/AAC MP4 with faststart', () => {
+    const plan = planFor(engine(), 'mp4-h264')
+    expect(plan.videoEncoder).toBe('libx264')
+    expect(plan.accel).toBe('cpu')
+    expect(plan.args).toContain('-progress')
+    expect(plan.args.join(' ')).toContain('-c:v libx264')
+    expect(plan.args.join(' ')).toContain('-crf 23')
+    expect(plan.args.join(' ')).toContain('-c:a aac -b:a 192k')
+    expect(plan.args.join(' ')).toContain('-movflags +faststart')
+    expect(plan.args[plan.args.length - 1]).toBe('/out/movie.mp4')
+  })
+
+  it('adds the Apple HEVC tag inside MP4', () => {
+    const args = planFor(engine(), 'mp4-h265').args.join(' ')
+    expect(args).toContain('-c:v libx265')
+    expect(args).toContain('-tag:v hvc1')
+  })
+
+  it('drops video for audio-only targets', () => {
+    const plan = planFor(engine(), 'mp3')
+    const args = plan.args.join(' ')
+    expect(args).toContain('-vn')
+    expect(args).toContain('-c:a libmp3lame')
+    expect(args).not.toContain('-c:v')
+  })
+
+  it('copies streams for a remux', () => {
+    const args = planFor(engine(), 'mp4-h264', { remux: true }).args.join(' ')
+    expect(args).toContain('-c copy')
+    expect(args).not.toContain('-crf')
+  })
+
+  it('scales without upscaling when a resolution is chosen', () => {
+    const plan = planFor(engine(), 'mp4-h264', { resolution: '720' })
+    expect(plan.args.join(' ')).toContain('scale=-2:trunc(min(ih\\,720)/2)*2')
+  })
+
+  it('aligns odd dimensions to even numbers', () => {
+    const odd = media()
+    odd.video = { ...odd.video!, width: 321, height: 241 }
+    const plan = planFor(engine(), 'mp4-h264', {}, odd)
+    expect(plan.args.join(' ')).toContain('scale=trunc(iw/2)*2:trunc(ih/2)*2')
+  })
+
+  it('does not add a scaler for even-sized sources at the source resolution', () => {
+    const plan = planFor(engine(), 'mp4-h264')
+    expect(plan.args.join(' ')).not.toContain('-vf')
+  })
+
+  it('states the container explicitly so the extension cannot pick a muxer', () => {
+    const plan = planFor(engine(), 'apng')
+    expect(plan.args.slice(-3)).toEqual(['-f', 'apng', '/out/movie.mp4'])
+  })
+
+  it('uses a working hardware encoder in auto mode', () => {
+    const eng = engine({
+      hardware: {
+        vaapiDevice: '/dev/dri/renderD128',
+        hwaccels: ['vaapi'],
+        accelerators: [
+          { kind: 'vaapi', encoder: 'h264_vaapi', family: 'h264', works: true, detail: 'ok' }
+        ],
+        detectedAt: 1
+      }
+    })
+    const plan = planFor(eng, 'mp4-h264', { hardware: 'auto' })
+    expect(plan.accel).toBe('vaapi')
+    expect(plan.videoEncoder).toBe('h264_vaapi')
+    expect(plan.args.join(' ')).toContain('-vaapi_device /dev/dri/renderD128')
+    expect(plan.args.join(' ')).toContain('-vf format=nv12,hwupload')
+    expect(plan.args.join(' ')).toContain('-qp 23')
+  })
+
+  it('keeps software encoding when hardware mode is cpu', () => {
+    const eng = engine({
+      hardware: {
+        vaapiDevice: '/dev/dri/renderD128',
+        hwaccels: ['vaapi'],
+        accelerators: [
+          { kind: 'vaapi', encoder: 'h264_vaapi', family: 'h264', works: true, detail: 'ok' }
+        ],
+        detectedAt: 1
+      }
+    })
+    const plan = planFor(eng, 'mp4-h264', { hardware: 'cpu' })
+    expect(plan.videoEncoder).toBe('libx264')
+    expect(plan.args.join(' ')).not.toContain('vaapi')
+  })
+
+  it('builds an animated GIF with a palette filter and no audio', () => {
+    const plan = planFor(engine(), 'gif')
+    const args = plan.args.join(' ')
+    expect(args).toContain('palettegen')
+    expect(args).toContain('-an')
+    expect(args).toContain('-loop 0')
+  })
+
+  it('uses lossless settings', () => {
+    const plan = planFor(engine(), 'mkv-ffv1')
+    expect(plan.args.join(' ')).toContain('-c:v ffv1')
+    const x264 = planFor(engine(), 'mp4-h264', { quality: 'lossless' }).args.join(' ')
+    expect(x264).toContain('-crf 0')
+    expect(x264).toContain('-pix_fmt yuv444p')
+    expect(QUALITY_LEVELS.lossless.crf).toBe(0)
+  })
+})
+
+describe('stream mapping and cover art', () => {
+  function coverMedia(): MediaInfo {
+    const audio = { ...stream('audio', 'aac'), index: 0 }
+    const cover = {
+      ...stream('video', 'png'),
+      index: 1,
+      attachedPic: true,
+      width: 320,
+      height: 320
+    }
+    const info = media({ streams: [audio, cover], video: null, audio, coverArt: cover })
+    return info
+  }
+
+  it('maps by explicit stream index instead of 0:v:0', () => {
+    const video = { ...stream('video', 'h264'), index: 1 }
+    const audio = { ...stream('audio', 'aac'), index: 0 }
+    const cover = { ...stream('video', 'mjpeg'), index: 2, attachedPic: true }
+    const info = media({ streams: [audio, video, cover], video, audio, coverArt: cover })
+    const plan = planFor(engine(), 'mp4-h264', {}, info)
+    const args = plan.args.join(' ')
+    expect(args).toContain('-map 0:1')
+    expect(args).toContain('-map 0:0')
+    expect(args).not.toContain('0:v:0?')
+  })
+
+  it('encodes cover-art audio as audio only and keeps the cover', () => {
+    const plan = planFor(engine(), 'mp3', {}, coverMedia())
+    const args = plan.args.join(' ')
+    expect(args).toContain('-map 0:0')
+    expect(args).toContain('-map 0:1')
+    expect(args).toContain('-c:v copy -disposition:v:0 attached_pic')
+    expect(args).toContain('-c:a libmp3lame')
+    expect(args).not.toContain('-vn')
+    expect(args).not.toContain('libx264')
+    expect(args).not.toContain('-vf')
+  })
+
+  it('drops the cover for containers that cannot carry one', () => {
+    const plan = planFor(engine(), 'opus', {}, coverMedia())
+    const args = plan.args.join(' ')
+    expect(args).toContain('-vn')
+    expect(args).not.toContain('attached_pic')
+    expect(args).not.toContain('-map 0:1')
+  })
+})
+
+describe('pickAccelerator', () => {
+  it('ignores accelerators that failed their test encode', () => {
+    const eng = engine({
+      hardware: {
+        vaapiDevice: '/dev/dri/renderD128',
+        hwaccels: ['vaapi'],
+        accelerators: [
+          { kind: 'vaapi', encoder: 'h264_vaapi', family: 'h264', works: false, detail: 'boom' }
+        ],
+        detectedAt: 1
+      }
+    })
+    expect(pickAccelerator(eng, 'h264')).toBeNull()
+  })
+})
+
+describe('buildFilters', () => {
+  it('returns no filters for the source resolution and CPU', () => {
+    const eng = engine()
+    expect(buildFilters(targetFor(eng, 'mp4-h264'), options(), 'cpu')).toEqual([])
+  })
+})
+
+describe('resolveOutputPath', () => {
+  const base = {
+    inputPath: '/in/movie.mkv',
+    template: '{name}',
+    targetId: 'mp4-h264',
+    extension: 'mp4',
+    outputDir: null,
+    collision: 'rename' as const,
+    exists: () => false
+  }
+
+  it('writes next to the source by default', () => {
+    expect(resolveOutputPath(base).path).toBe('/in/movie.mp4')
+  })
+
+  it('applies the naming template tokens', () => {
+    const result = resolveOutputPath({ ...base, template: '{name}_{preset}_{date}' })
+    expect(result.path).toMatch(/^\/in\/movie_mp4-h264_\d{4}-\d{2}-\d{2}\.mp4$/)
+  })
+
+  it('honours a custom output folder', () => {
+    expect(resolveOutputPath({ ...base, outputDir: '/out' }).path).toBe('/out/movie.mp4')
+  })
+
+  it('never overwrites the source file', () => {
+    const result = resolveOutputPath({
+      ...base,
+      template: '{name}',
+      extension: 'mkv',
+      collision: 'overwrite',
+      exists: () => false
+    })
+    expect(result.path).toBe('/in/movie (1).mkv')
+  })
+
+  it('renames on collision', () => {
+    const taken = new Set(['/in/movie.mp4', '/in/movie (1).mp4'])
+    const result = resolveOutputPath({ ...base, exists: (p) => taken.has(p) })
+    expect(result.path).toBe('/in/movie (2).mp4')
+    expect(result.skip).toBe(false)
+  })
+
+  it('skips when asked to', () => {
+    const result = resolveOutputPath({
+      ...base,
+      collision: 'skip',
+      exists: (p) => p === '/in/movie.mp4'
+    })
+    expect(result.skip).toBe(true)
+  })
+
+  it('overwrites when asked to', () => {
+    const result = resolveOutputPath({
+      ...base,
+      collision: 'overwrite',
+      exists: () => true
+    })
+    expect(result.path).toBe('/in/movie.mp4')
+    expect(result.skip).toBe(false)
+  })
+})
+
+describe('naming helpers', () => {
+  it('strips path separators from generated names', () => {
+    expect(sanitizeSegment('../../etc/passwd')).toBe('.etcpasswd')
+    expect(
+      applyTemplate('{name}/{preset}', {
+        name: 'a',
+        preset: 'b',
+        date: 'x',
+        ext: 'y'
+      })
+    ).toBe('ab')
+  })
+})
+
+describe('formatCommand', () => {
+  it('quotes only what needs quoting', () => {
+    expect(formatCommand('/opt/ffmpeg', ['-i', '/in/my file.mkv', '-c:v', 'libx264'])).toBe(
+      "/opt/ffmpeg -i '/in/my file.mkv' -c:v libx264"
+    )
+  })
+})

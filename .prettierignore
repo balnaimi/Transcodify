@@ -1,0 +1,14 @@
+node_modules
+out
+dist
+release
+build
+.cache
+.electron-cache
+.npm-cache
+.npm-logs
+.shots
+tests/.tmp
+tests/visual
+site/assets
+package-lock.json

@@ -1,0 +1,118 @@
+{
+  "a11y": {
+    "skip": "Skip to content"
+  },
+  "meta": {
+    "title": "Transcodify — Private, offline media conversion",
+    "description": "Transcodify is a calm, offline audio and video converter for Linux. Bundled FFmpeg, hardware acceleration, a real queue, and no accounts or telemetry."
+  },
+  "languageName": "العربية",
+  "nav": {
+    "label": "Primary",
+    "features": "Features",
+    "workflow": "How it works",
+    "screenshots": "Screenshots",
+    "download": "Download",
+    "source": "GitHub",
+    "switchLanguage": "Switch to Arabic"
+  },
+  "hero": {
+    "badge": "Local-first media studio for Linux",
+    "title": "Convert anything.",
+    "titleAccent": "Upload nothing.",
+    "lede": "Transcodify is a calm, fast audio and video converter for Linux. It ships with FFmpeg, runs entirely on your machine, and never asks you to create an account.",
+    "download": "Download for Linux",
+    "source": "View the source",
+    "note": "AppImage · English and Arabic · CC BY-NC-SA 4.0",
+    "chipLocal": "No uploads",
+    "chipHardware": "Hardware aware",
+    "imageAlt": "The Transcodify conversion queue showing two videos and output settings"
+  },
+  "stats": {
+    "label": "At a glance",
+    "formats": "Output targets",
+    "localValue": "100%",
+    "local": "On this device",
+    "telemetryValue": "0",
+    "telemetry": "Telemetry",
+    "languagesValue": "2",
+    "languages": "Interface languages"
+  },
+  "features": {
+    "eyebrow": "Built for real work",
+    "title": "All the power, none of the noise.",
+    "lede": "A focused desktop tool for the conversions people actually do, from phone clips to archive masters.",
+    "formatsTitle": "The full FFmpeg toolbox",
+    "formatsBody": "MP4, MKV, WebM, MOV, AVI, MP3, FLAC, Opus and more: 36 checked output targets. Remux without re-encoding, crop to vertical, or extract only the audio.",
+    "hardwareTitle": "Hardware when it helps",
+    "hardwareBody": "Transcodify probes VAAPI, NVENC, AMF, QSV and VideoToolbox with a real test encode, then falls back to the CPU when needed.",
+    "queueTitle": "A queue that behaves",
+    "queueBody": "Add a batch, watch live speed and time remaining, cancel or retry one file. The queue returns after a restart.",
+    "sizeTitle": "Land on a target size",
+    "sizeBody": "Set a limit such as 15 MB. The bitrate is calculated from the duration and encoded in two passes to stay under it.",
+    "compareTitle": "See the difference",
+    "compareBody": "Play the original and the result side by side, keep the same position, and measure quality with VMAF.",
+    "privacyTitle": "Private by architecture",
+    "privacyBody": "No cloud, no accounts, no telemetry. Network access is limited to the optional update check against GitHub Releases.",
+    "privacyStamp": "Your files stay here."
+  },
+  "workflow": {
+    "eyebrow": "Three steps, no ceremony",
+    "title": "From file to finished, without the detour.",
+    "lede": "The defaults are sensible, the controls are precise, and every step stays on your machine.",
+    "step1Title": "Drop your media",
+    "step1Body": "Drag in video, audio, or animated images. Transcodify reads each file and offers only the settings that can apply.",
+    "step2Title": "Shape the recipe",
+    "step2Body": "Choose a platform preset, set a target size, adjust resolution, and pick CPU or hardware acceleration.",
+    "step3Title": "Convert and review",
+    "step3Body": "Start the queue, inspect the exact FFmpeg command, retry failures, or compare the output in the built-in player."
+  },
+  "screenshots": {
+    "eyebrow": "A closer look",
+    "title": "Quiet surfaces. Sharp controls.",
+    "lede": "A dark-first studio that does not hide the details when you need them.",
+    "convertAlt": "Conversion queue with live output settings",
+    "convertTitle": "Queue at a glance",
+    "convertBody": "Every file shows its target, progress, and status.",
+    "settingsAlt": "Settings for the engine, output, appearance, and about sections",
+    "settingsTitle": "Settings without clutter",
+    "settingsBody": "Engine diagnostics, naming, and appearance in one calm grid.",
+    "compareAlt": "Built-in player comparing the original and converted audio",
+    "compareTitle": "Compare before you commit",
+    "compareBody": "Play the original and result side by side."
+  },
+  "download": {
+    "eyebrow": "Download",
+    "title": "Ready when you are.",
+    "lede": "Get Transcodify for Linux x64 as a single AppImage. No installer, no background service, no account.",
+    "button": "Download AppImage",
+    "releases": "All releases",
+    "note": "Requires a modern Linux desktop on x64. A .sha256 file is published next to every release.",
+    "latest": "Latest release",
+    "releaseLink": "Open on GitHub",
+    "community": "Found a bug or have an idea?",
+    "issues": "Open an issue",
+    "discussions": "Join the discussion"
+  },
+  "footer": {
+    "tagline": "Private media tools for everyday work.",
+    "product": "Product",
+    "features": "Features",
+    "workflow": "How it works",
+    "download": "Download",
+    "resources": "Resources",
+    "source": "Source code",
+    "changelog": "Changelog",
+    "architecture": "Architecture",
+    "formats": "Supported formats",
+    "community": "Community",
+    "issues": "Issues",
+    "discussions": "Discussions",
+    "security": "Security",
+    "legal": "Legal",
+    "license": "License",
+    "thirdParty": "Third-party notices",
+    "copyright": "© 2026 Transcodify. Built by balnaimi with FFmpeg, Electron, and React.",
+    "licenseNote": "Source available under CC BY-NC-SA 4.0."
+  }
+}

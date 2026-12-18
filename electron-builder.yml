@@ -1,0 +1,48 @@
+appId: io.github.balnaimi.transcodify
+productName: Transcodify
+directories:
+  buildResources: build
+  output: release
+# Allowlist: only the compiled bundles and package.json go into app.asar, so local
+# caches, reference material and the FFmpeg tree can never leak into it.
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.map'
+asar: true
+npmRebuild: false
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+  # Bundled FFmpeg engine (staged by scripts/fetch-ffmpeg.mjs, gitignored).
+  - from: build/ffmpeg
+    to: ffmpeg
+linux:
+  target:
+    - AppImage
+  category: AudioVideo
+  synopsis: Private, offline audio and video converter powered by FFmpeg
+  syncDesktopName: true
+  icon: build/icons
+  executableName: transcodify
+  # The UI ships Arabic and English only; dropping the other Chromium locales
+  # saves space inside the AppImage.
+  electronLanguages:
+    - en-US
+    - ar
+appImage:
+  artifactName: Transcodify-${version}.${ext}
+  # Startup speed beats the last few megabytes: xz needs much longer to decompress
+  # the engine, while zstd decompresses quickly for a similar size.
+  compression: zstd
+# Cross-platform definitions kept ready for future releases. Windows needs
+# build/icons/icon.ico; macOS needs build/icons/icon.icns.
+win:
+  target:
+    - nsis
+  icon: build/icons
+mac:
+  target:
+    - dmg
+  icon: build/icons
+  category: public.app-category.video

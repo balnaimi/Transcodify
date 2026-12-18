@@ -1,0 +1,65 @@
+name: Bug report
+description: Something converted incorrectly, failed, or did not behave as expected.
+title: '[Bug]: '
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Please remove personal file paths and any
+        private media names before posting.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add ...
+        2. Choose target ...
+        3. Press Start conversion
+        4. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Transcodify version
+      description: Shown in Settings or in the release file name.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Linux distribution and desktop
+      placeholder: Fedora 45, KDE Plasma 6, Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Source and target details
+      description: Container, codecs, resolution, duration, and the selected output target.
+      placeholder: MKV, H.264 + Opus, 1080p, 42s -> MP4 (H.264 + AAC), high quality
+  - type: textarea
+    id: logs
+    attributes:
+      label: Job details
+      description: Open the job details dialog and paste the FFmpeg command and log.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked the existing issues for a duplicate report.
+          required: true
+        - label: I removed private paths, secrets, and media names from the report.
+          required: true

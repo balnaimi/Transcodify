@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish AppImage
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify source
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Fetch pinned FFmpeg engine
+        run: npm run fetch:ffmpeg
+
+      - name: Build Linux AppImage
+        # Keep GitHub tokens away from electron-builder so it cannot infer a publisher.
+        run: env -u GITHUB_TOKEN -u GH_TOKEN npm run package:linux
+
+      - name: Write checksum and bundle manifest
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(release/Transcodify-*.AppImage)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "Expected exactly one AppImage, found ${#files[@]}" >&2
+            exit 1
+          fi
+          asset="$(basename "${files[0]}")"
+          version="${asset#Transcodify-}"
+          version="${version%.AppImage}"
+          (cd release && sha256sum "$asset" > "$asset.sha256")
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Transcodify ${version}"
+            echo
+            echo '```text'
+            cat "release/$asset.sha256"
+            echo '```'
+            echo
+            echo "Artifact: \`release/$asset\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Extract release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "${{ steps.package.outputs.version }}" > release-notes.md <<'PY'
+          import re
+          import sys
+
+          version = sys.argv[1]
+          text = open('CHANGELOG.md', encoding='utf-8').read()
+          match = re.search(
+              r'^## \[' + re.escape(version) + r'\][^\n]*\n(.*?)(?=^## \[|\Z)',
+              text,
+              re.MULTILINE | re.DOTALL,
+          )
+          if match:
+              print(match.group(1).strip())
+          else:
+              print(f'Transcodify {version}')
+          PY
+          cat release-notes.md
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: |
+            release/Transcodify-*.AppImage
+            release/Transcodify-*.AppImage.sha256
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Transcodify ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: |
+            release/Transcodify-*.AppImage
+            release/Transcodify-*.AppImage.sha256
+          fail_on_unmatched_files: true
+          generate_release_notes: false

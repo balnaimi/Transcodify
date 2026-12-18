@@ -1,0 +1,34 @@
+frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/renderer/**
+          - src/renderer/src/locales/**
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/main/**
+          - src/preload/**
+          - src/shared/**
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*.md'
+          - docs/**
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - tests/**
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/workflows/**
+          - .github/actions/**
+site:
+  - changed-files:
+      - any-glob-to-any-file:
+          - site/**
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - package.json
+          - package-lock.json
