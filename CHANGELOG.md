@@ -13,6 +13,13 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-18
+
+### Changed
+
+- Updated the project contact email to `bghub@balnaimi.com` in the package metadata, citation,
+  license, contributor guide, and code of conduct.
+
 ## [1.0.1] - 2026-12-18
 
 ### Fixed

@@ -20,7 +20,7 @@ everyone, regardless of background, identity, experience, or ability.
 
 ## Enforcement
 
-Report concerns to the project maintainer at <doha.os@balnaimi.com>. Reports are reviewed
+Report concerns to the project maintainer at <bghub@balnaimi.com>. Reports are reviewed
 promptly and handled confidentially. Maintainers may remove comments, close threads, or restrict
 participation when needed.
 

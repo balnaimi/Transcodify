@@ -25,7 +25,7 @@ it does not follow an external repository's design standard.
   ad-hoc SVG in components. The brand mark and icon source live in `src/renderer/src/components/Brand.tsx`
   and `build/icon.svg`.
 - **Secrets and public artifacts:** never commit tokens, keys, `.env` files, private data, or
-  downloadable FFmpeg binaries. The author identity is `balnaimi <doha.os@balnaimi.com>`.
+  downloadable FFmpeg binaries. The author identity is `balnaimi <bghub@balnaimi.com>`.
 - **Versioning:** the version lives in `package.json`; update `CHANGELOG.md` for every user-facing
   change. Releases are built by GitHub Actions from `v*` tags.
 

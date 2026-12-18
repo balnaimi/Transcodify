@@ -2,11 +2,11 @@ cff-version: 1.2.0
 message: 'If you use Transcodify in research or teaching, please cite it as below.'
 title: 'Transcodify'
 type: software
-version: 1.0.1
+version: 1.0.2
 date-released: 2026-12-18
 authors:
   - family-names: 'balnaimi'
-    email: 'doha.os@balnaimi.com'
+    email: 'bghub@balnaimi.com'
 repository-code: 'https://github.com/balnaimi/Transcodify'
 url: 'https://balnaimi.github.io/Transcodify/'
 license: 'CC-BY-NC-SA-4.0'
