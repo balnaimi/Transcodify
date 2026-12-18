@@ -11,7 +11,8 @@
     "themeDark": "سمة داكنة",
     "arabic": "العربية",
     "english": "English",
-    "theme": "السمة"
+    "theme": "السمة",
+    "language": "اللغة"
   },
   "common": {
     "actions": "الإجراءات",

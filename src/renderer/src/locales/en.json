@@ -11,7 +11,8 @@
     "themeDark": "Dark",
     "arabic": "العربية",
     "english": "English",
-    "theme": "Theme"
+    "theme": "Theme",
+    "language": "Language"
   },
   "common": {
     "actions": "Actions",

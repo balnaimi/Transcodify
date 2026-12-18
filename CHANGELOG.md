@@ -13,6 +13,13 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-18
+
+### Fixed
+
+- The language switch in the top bar now has its accessible label in both locales instead of
+  exposing a raw translation key on hover.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added
