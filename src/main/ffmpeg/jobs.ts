@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSyn
 import path from 'path'
 import { getDataDir } from '../paths'
 import { clearQueueFile, loadQueue, resolveRestoredState, saveQueue } from './queue-store'
-import { shell } from 'electron'
+import { powerSaveBlocker, shell } from 'electron'
 import type {
   AddJobsRequest,
   AddJobsResult,
@@ -27,6 +27,7 @@ import { getEngine, getEngineWithHardware } from './engine'
 import { computePercent, estimateEta, parseProgressChunk, pickErrorMessage } from './parse'
 import { buildPlan, formatCommand, resolveOutputPath } from './plan'
 import { probeDuration, probeFile } from './probe'
+import { notifyQueueFinished } from '../notifications'
 
 // Job queue. Files are probed and added as `queued`; nothing runs until the user
 // starts the queue. Progress is streamed from `-progress pipe:1` and a stderr tail
@@ -38,6 +39,7 @@ const EMIT_THROTTLE_MS = 200
 interface Runtime {
   child: ChildProcess | null
   canceled: boolean
+  paused: boolean
   stderr: string[]
   stdoutBuffer: string
   /** True once the encoder that writes the real output file has been started. */
@@ -53,6 +55,9 @@ let listener: ((snapshot: QueueSnapshot) => void) | null = null
 let running = 0
 let started = false
 let emitTimer: ReturnType<typeof setTimeout> | null = null
+let batchStartedAt: number | null = null
+let shuttingDown = false
+let powerBlockerId: number | null = null
 
 /**
  * A hard crash of the app (SIGKILL, power loss) leaves the encoder running: it is a
@@ -86,6 +91,8 @@ export function cleanupOrphanedEncoders(): number {
           // Only signal processes that really are an ffmpeg of ours.
           const comm = readFileSync(`/proc/${pid}/comm`, 'utf8').trim()
           if (comm !== 'ffmpeg' && comm !== 'ffprobe') continue
+          // A paused child ignores SIGTERM until it is continued.
+          process.kill(pid, 'SIGCONT')
           process.kill(pid, 'SIGTERM')
           killed++
         } catch {
@@ -145,6 +152,43 @@ function emit(): void {
   }, EMIT_THROTTLE_MS)
 }
 
+/** Keep the machine awake only while work can actually make progress. */
+function syncPowerBlocker(): void {
+  const runningNow = listJobs().some((job) => job.status === 'running')
+  const scheduling = started && listJobs().some((job) => job.status === 'queued')
+  const want = !shuttingDown && (runningNow || scheduling)
+  if (want && powerBlockerId === null) {
+    powerBlockerId = powerSaveBlocker.start('prevent-app-suspension')
+  } else if (!want && powerBlockerId !== null) {
+    powerSaveBlocker.stop(powerBlockerId)
+    powerBlockerId = null
+  }
+}
+
+/**
+ * Mark a queue run idle once the last queued/running job has settled, then send
+ * one notification that summarizes the files completed since Start was pressed.
+ */
+function settleQueueIfIdle(): void {
+  if (running > 0 || !queueIsEmpty()) {
+    syncPowerBlocker()
+    return
+  }
+  started = false
+  const since = batchStartedAt
+  batchStartedAt = null
+  syncPowerBlocker()
+  if (shuttingDown || since === null) return
+  let done = 0
+  let failed = 0
+  for (const job of jobs.values()) {
+    if (job.finishedAt === null || job.finishedAt < since) continue
+    if (job.status === 'done') done++
+    else if (job.status === 'failed') failed++
+  }
+  if (done + failed > 0) void notifyQueueFinished(done, failed).catch(() => undefined)
+}
+
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
@@ -165,7 +209,7 @@ function compatibleOptions(
     options.normalizeAudio = false
   }
   if (!hasVideoStream(kind)) {
-    options.keepSubtitles = false
+    options.subtitleTracks = 'none'
     options.rotate = 0
   }
   return options
@@ -282,7 +326,9 @@ async function startQueueAsync(directory: string | null): Promise<void> {
 
     if (wantsHardware) await getEngineWithHardware(false)
 
+    batchStartedAt = Date.now()
     started = true
+    syncPowerBlocker()
     emitNow()
     void pump()
   } finally {
@@ -293,6 +339,7 @@ async function startQueueAsync(directory: string | null): Promise<void> {
 /** Stop scheduling new jobs; the ones already running finish normally. */
 export function pauseQueue(): void {
   started = false
+  syncPowerBlocker()
   emitNow()
 }
 
@@ -314,13 +361,14 @@ async function pump(): Promise<void> {
     next.startedAt = Date.now()
     next.error = null
     running++
+    syncPowerBlocker()
     emitNow()
     void runJob(next)
       .catch(() => undefined)
       .finally(() => {
         running--
         // Back to idle once the queue drains, so newly added files wait for Start.
-        if (running === 0 && queueIsEmpty()) started = false
+        settleQueueIfIdle()
         emitNow()
         void pump()
       })
@@ -428,6 +476,7 @@ async function runJob(job: JobInfo): Promise<void> {
   const runtime: Runtime = {
     child: null,
     canceled: false,
+    paused: false,
     stderr: [],
     stdoutBuffer: '',
     spawned: false,
@@ -675,12 +724,49 @@ export function restoreQueue(): number {
   return jobs.size
 }
 
+/** Suspend one running encoder without releasing its queue slot. */
+export function pauseJob(id: string): void {
+  const job = jobs.get(id)
+  if (!job || job.status !== 'running') return
+  const runtime = runtimes.get(id)
+  const child = runtime?.child
+  if (!runtime || !child || runtime.canceled) return
+  try {
+    child.kill('SIGSTOP')
+  } catch {
+    return
+  }
+  runtime.paused = true
+  job.status = 'paused'
+  syncPowerBlocker()
+  emitNow()
+}
+
+/** Continue an encoder that was paused with pauseJob. */
+export function resumeJob(id: string): void {
+  const job = jobs.get(id)
+  if (!job || job.status !== 'paused') return
+  const runtime = runtimes.get(id)
+  const child = runtime?.child
+  if (!runtime || !child || runtime.canceled) return
+  try {
+    child.kill('SIGCONT')
+  } catch {
+    return
+  }
+  runtime.paused = false
+  job.status = 'running'
+  syncPowerBlocker()
+  emitNow()
+}
+
 export function cancelJob(id: string): void {
   const job = jobs.get(id)
   if (!job) return
   if (job.status === 'queued') {
     job.status = 'canceled'
     job.finishedAt = Date.now()
+    syncPowerBlocker()
     emitNow()
     return
   }
@@ -689,6 +775,13 @@ export function cancelJob(id: string): void {
   runtime.canceled = true
   const child = runtime.child
   if (child) {
+    if (runtime.paused) {
+      try {
+        child.kill('SIGCONT')
+      } catch {
+        // The process may already have exited.
+      }
+    }
     child.kill('SIGTERM')
     // `child.killed` only reports that a signal was sent, not that the process died,
     // so the escalation must be unconditional (ESRCH is caught when it is already gone).
@@ -704,15 +797,18 @@ export function cancelJob(id: string): void {
 
 export function cancelAll(): void {
   for (const job of listJobs()) {
-    if (job.status === 'queued' || job.status === 'running') cancelJob(job.id)
+    if (job.status === 'queued' || job.status === 'running' || job.status === 'paused') {
+      cancelJob(job.id)
+    }
   }
   started = false
+  syncPowerBlocker()
   emitNow()
 }
 
 export function retryJob(id: string): void {
   const job = jobs.get(id)
-  if (!job || job.status === 'running') return
+  if (!job || job.status === 'running' || job.status === 'paused') return
   job.status = 'queued'
   job.progress = emptyProgress()
   job.error = null
@@ -727,7 +823,7 @@ export function retryJob(id: string): void {
 export function removeJob(id: string): void {
   const job = jobs.get(id)
   if (!job) return
-  if (job.status === 'running') cancelJob(id)
+  if (job.status === 'running' || job.status === 'paused') cancelJob(id)
   jobs.delete(id)
   emitNow()
 }
@@ -744,6 +840,12 @@ export function clearFinished(): void {
 
 /** Kill every child process and clear the queue (used on app quit). */
 export function shutdownJobs(): void {
+  shuttingDown = true
+  batchStartedAt = null
+  if (powerBlockerId !== null) {
+    powerSaveBlocker.stop(powerBlockerId)
+    powerBlockerId = null
+  }
   if (persistTimer) {
     clearTimeout(persistTimer)
     persistTimer = null
@@ -751,7 +853,7 @@ export function shutdownJobs(): void {
   // Any job still running is about to be killed by us: record it as interrupted so the
   // next start does not present it as unfinished work that is still going.
   for (const [id, job] of jobs) {
-    if (job.status === 'running') {
+    if (job.status === 'running' || job.status === 'paused') {
       job.status = 'failed'
       job.error = 'interrupted'
     }

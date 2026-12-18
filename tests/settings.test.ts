@@ -20,6 +20,12 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ language: 'ar' }, FALLBACK).language).toBe('ar')
   })
 
+  it('notifies when the queue drains unless the user turned it off', () => {
+    expect(DEFAULT_SETTINGS.notifyOnFinish).toBe(true)
+    expect(normalizeSettings({}, FALLBACK).notifyOnFinish).toBe(true)
+    expect(normalizeSettings({ notifyOnFinish: false }, FALLBACK).notifyOnFinish).toBe(false)
+  })
+
   it('keeps the three output modes', () => {
     expect(normalizeSettings({ outputMode: 'source' }, FALLBACK).outputMode).toBe('source')
     expect(normalizeSettings({ outputMode: 'ask' }, FALLBACK).outputMode).toBe('ask')

@@ -1,20 +1,31 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import '../src/renderer/src/i18n'
 import JobOptionsPanel from '../src/renderer/src/components/JobOptionsPanel'
-import type { ConvertOptions, JobKind, OutputTarget } from '../src/shared/types'
+import type {
+  ConvertOptions,
+  JobKind,
+  MediaInfo,
+  MediaStreamInfo,
+  OutputTarget
+} from '../src/shared/types'
 
 // The panel must never offer a conversion that cannot apply to the files it edits:
 // an audio-only selection used to show every video container.
 
-function target(id: string, group: 'video' | 'audio', label: string): OutputTarget {
+function target(
+  id: string,
+  group: 'video' | 'audio',
+  label: string,
+  container: string = id === 'mkv-h265' ? 'matroska' : group === 'audio' ? 'mp3' : 'mp4'
+): OutputTarget {
   return {
     id,
     group,
     label,
-    container: group === 'audio' ? 'mp3' : 'mp4',
-    extension: group === 'audio' ? 'mp3' : 'mp4',
+    container,
+    extension: container === 'matroska' ? 'mkv' : container,
     videoEncoder: group === 'audio' ? null : 'libx264',
     family: group === 'audio' ? null : 'h264',
     audioEncoder: group === 'audio' ? 'libmp3lame' : 'aac',
@@ -36,15 +47,75 @@ const OPTIONS: ConvertOptions = {
   resolution: 'source',
   hardware: 'auto',
   remux: false,
+  sizeTargetMb: null,
+  aspect: 'source',
+  presetId: null,
   audioTracks: 'first',
-  keepSubtitles: false,
+  subtitleTracks: 'none',
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
   rotate: 0
 }
 
-function renderPanel(kinds: JobKind[], options: Partial<ConvertOptions> = {}) {
+function stream(
+  index: number,
+  type: MediaStreamInfo['type'],
+  codec: string,
+  title: string,
+  language: string
+): MediaStreamInfo {
+  return {
+    index,
+    type,
+    codec,
+    codecLong: '',
+    profile: '',
+    width: type === 'video' ? 1920 : null,
+    height: type === 'video' ? 1080 : null,
+    fps: type === 'video' ? 30 : null,
+    pixelFormat: type === 'video' ? 'yuv420p' : '',
+    sampleRate: type === 'audio' ? 48000 : null,
+    channels: type === 'audio' ? 2 : null,
+    channelLayout: type === 'audio' ? 'stereo' : '',
+    bitRate: null,
+    language,
+    title,
+    isDefault: false,
+    attachedPic: false
+  }
+}
+
+const VIDEO_MEDIA: MediaInfo = (() => {
+  const video = stream(0, 'video', 'h264', '', '')
+  const english = stream(1, 'audio', 'aac', 'English', 'eng')
+  const arabic = stream(2, 'audio', 'aac', 'Arabic', 'ara')
+  const subtitles = stream(3, 'subtitle', 'subrip', 'English subtitles', 'eng')
+  const imageSubtitles = stream(4, 'subtitle', 'hdmv_pgs_subtitle', 'Image subtitles', 'ara')
+  const streams = [video, english, arabic, subtitles, imageSubtitles]
+  return {
+    path: '/in/movie.mkv',
+    name: 'movie.mkv',
+    sizeBytes: 1024,
+    durationSec: 60,
+    formatName: 'matroska',
+    formatLongName: 'Matroska',
+    bitRate: 0,
+    streams,
+    video,
+    audio: english,
+    coverArt: null,
+    subtitleCount: 2,
+    error: null
+  }
+})()
+
+function renderPanel(
+  kinds: JobKind[],
+  options: Partial<ConvertOptions> = {},
+  media: MediaInfo | null = null,
+  onChange: (patch: Partial<ConvertOptions>) => void = () => undefined
+) {
   return render(
     <JobOptionsPanel
       targets={TARGETS}
@@ -52,7 +123,8 @@ function renderPanel(kinds: JobKind[], options: Partial<ConvertOptions> = {}) {
       kinds={kinds}
       scope={kinds.length > 0 ? 'queue' : 'defaults'}
       count={kinds.length > 0 ? 1 : 0}
-      onChange={() => undefined}
+      media={media}
+      onChange={onChange}
       onClearSelection={() => undefined}
     />
   )
@@ -120,11 +192,67 @@ describe('JobOptionsPanel', () => {
     expect((screen.getByLabelText(/Normalize loudness/) as HTMLInputElement).disabled).toBe(true)
   })
 
-  it('hides audio and subtitle fields that do not apply to audio-only files', () => {
+  it('keeps audio track controls but hides subtitle fields for audio-only files', () => {
     renderPanel(['audio'], { targetId: 'mp3' })
-    expect(screen.queryByLabelText(/Audio tracks/)).toBeNull()
+    expect(screen.getByLabelText(/Audio tracks/)).toBeTruthy()
     expect(screen.queryByLabelText(/Subtitles/)).toBeNull()
     expect(screen.getByLabelText(/Normalize loudness/)).toBeTruthy()
+  })
+
+  it('lists the real audio and subtitle tracks of a single file', () => {
+    renderPanel(['video'], { targetId: 'mp4-h264' }, VIDEO_MEDIA)
+    const audio = screen.getByLabelText(/Audio tracks/) as HTMLSelectElement
+    const audioOptions = Array.from(audio.options).map((option) => option.textContent)
+    expect(audioOptions).toContain('Track 1 · English · aac')
+    expect(audioOptions).toContain('Track 2 · Arabic · aac')
+
+    const subtitles = screen.getByLabelText(/Subtitles/) as HTMLSelectElement
+    const options = Array.from(subtitles.options)
+    expect(options.map((option) => option.textContent)).toContain(
+      'Track 1 · English subtitles · subrip'
+    )
+    expect(options.find((option) => option.value === '4')?.disabled).toBe(true)
+  })
+
+  it('allows image-based subtitle tracks only in containers that can copy them', () => {
+    renderPanel(['video'], { targetId: 'mkv-h265' }, VIDEO_MEDIA)
+    const subtitles = screen.getByLabelText(/Subtitles/) as HTMLSelectElement
+    const image = Array.from(subtitles.options).find((option) => option.value === '4')
+    expect(image?.disabled).toBe(false)
+  })
+
+  it('applies a selected audio or subtitle track on its own', () => {
+    const onChange = vi.fn()
+    renderPanel(['video'], { targetId: 'mp4-h264' }, VIDEO_MEDIA, onChange)
+    fireEvent.change(screen.getByLabelText(/Audio tracks/), { target: { value: '2' } })
+    expect(onChange).toHaveBeenLastCalledWith({ audioTracks: 2 })
+    fireEvent.change(screen.getByLabelText(/Subtitles/), { target: { value: '3' } })
+    expect(onChange).toHaveBeenLastCalledWith({ subtitleTracks: 3 })
+  })
+
+  it('keeps per-file track choices out of unrelated batch edits', () => {
+    const onChange = vi.fn()
+    renderPanel(
+      ['video'],
+      { targetId: 'mp4-h264', audioTracks: 2, subtitleTracks: 3 },
+      null,
+      onChange
+    )
+    expect(screen.getAllByRole('option', { name: 'Per-file choice' })).toHaveLength(2)
+    fireEvent.change(screen.getByLabelText(/Quality/), { target: { value: 'high' } })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    const patch = onChange.mock.calls[0][0] as Partial<ConvertOptions>
+    expect(patch).toMatchObject({ quality: 'high', presetId: 'telegram' })
+    expect(patch).not.toHaveProperty('audioTracks')
+    expect(patch).not.toHaveProperty('subtitleTracks')
+  })
+
+  it('offers specific audio tracks when extracting audio', () => {
+    renderPanel(['video'], { targetId: 'mp3' }, VIDEO_MEDIA)
+    const audio = screen.getByLabelText(/Audio tracks/) as HTMLSelectElement
+    const labels = Array.from(audio.options).map((option) => option.textContent)
+    expect(labels).toContain('Track 2 · Arabic · aac')
+    expect(labels).not.toContain('All tracks')
   })
 
   it('offers everything when there is nothing to constrain', () => {

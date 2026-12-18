@@ -13,6 +13,32 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-19
+
+### Added
+
+- Per-file audio and subtitle track selection: pick a stream by language, title, or codec, or keep
+  the first/all compatible tracks. Audio extraction can now choose a specific source track, and
+  MP4/MOV/WebM text-subtitle conversion and Matroska subtitle copying honor the selected stream.
+- Preflight estimates for queued jobs: encode a five-second sample with the real plan, then scale
+  its measured size and wall-clock time to the effective output duration. Two-pass target-size
+  jobs report the exact budget and time for both passes.
+- Per-job pause and resume from the queue, a wake lock while a conversion is running or the queue
+  is scheduling, and a localized desktop notification when the queue drains while the window is in
+  the background. The notification can be disabled in Settings.
+
+### Changed
+
+- Queue files now store `subtitleTracks` (`none`, `all`, or a stream index) instead of the
+  `keepSubtitles` boolean; queues saved by version 1.2 migrate automatically.
+- Paused jobs are treated as active queue work for filtering and cancellation, and come back as
+  interrupted if the app restarts while they are paused.
+
+### Fixed
+
+- Editing a multi-file selection no longer copies untouched audio/subtitle, trim, rotation, or
+  loudness preferences from the first file onto every other selected file.
+
 ## [1.2.0] - 2026-12-19
 
 ### Added

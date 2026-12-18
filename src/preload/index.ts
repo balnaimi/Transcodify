@@ -6,6 +6,7 @@ import type {
   ConvertOptions,
   EngineInfo,
   InspectResult,
+  JobEstimate,
   Language,
   MediaSide,
   MediaSourceInfo,
@@ -44,6 +45,7 @@ const api = {
     ipcRenderer.invoke('media:inspect', paths),
 
   getQueue: (): Promise<QueueSnapshot> => ipcRenderer.invoke('jobs:list'),
+  estimateJob: (id: string): Promise<JobEstimate> => ipcRenderer.invoke('jobs:estimate', id),
 
   /** Built-in player: describe/stream one side of a job. */
   describeSource: (jobId: string, side: MediaSide): Promise<MediaSourceInfo> =>
@@ -65,6 +67,8 @@ const api = {
   startQueue: (directory?: string | null): Promise<void> =>
     ipcRenderer.invoke('queue:start', directory ?? null),
   pauseQueue: (): Promise<void> => ipcRenderer.invoke('queue:pause'),
+  pauseJob: (id: string): Promise<void> => ipcRenderer.invoke('jobs:pause', id),
+  resumeJob: (id: string): Promise<void> => ipcRenderer.invoke('jobs:resume', id),
   cancelJob: (id: string): Promise<void> => ipcRenderer.invoke('jobs:cancel', id),
   cancelAll: (): Promise<void> => ipcRenderer.invoke('jobs:cancelAll'),
   retryJob: (id: string): Promise<void> => ipcRenderer.invoke('jobs:retry', id),

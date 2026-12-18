@@ -23,7 +23,7 @@ const OPTIONS: ConvertOptions = {
   aspect: 'source',
   presetId: null,
   audioTracks: 'first',
-  keepSubtitles: false,
+  subtitleTracks: 'none',
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
@@ -105,6 +105,19 @@ describe('queue persistence', () => {
     expect('progress' in loaded[0]).toBe(false)
   })
 
+  it('round-trips specific track indexes and the paused state', () => {
+    saveQueue([
+      job({
+        options: { ...OPTIONS, audioTracks: 2, subtitleTracks: 3 },
+        status: 'paused'
+      })
+    ])
+    const loaded = loadQueue()[0]
+    expect(loaded.options.audioTracks).toBe(2)
+    expect(loaded.options.subtitleTracks).toBe(3)
+    expect(loaded.status).toBe('paused')
+  })
+
   it('returns nothing when the file is missing or corrupt', () => {
     expect(loadQueue()).toEqual([])
 
@@ -151,7 +164,8 @@ describe('queue persistence', () => {
               quality: 'small',
               resolution: '720',
               hardware: 'auto',
-              remux: true
+              remux: true,
+              keepSubtitles: true
             }
           }
         ]
@@ -164,7 +178,8 @@ describe('queue persistence', () => {
     expect(options.aspect).toBe('source')
     expect(options.presetId).toBeNull()
     expect(options.audioTracks).toBe('first')
-    expect(options.keepSubtitles).toBe(false)
+    expect(options.subtitleTracks).toBe('all')
+    expect('keepSubtitles' in options).toBe(false)
     expect(options.trimStartSec).toBeNull()
     expect(options.trimEndSec).toBeNull()
     expect(options.normalizeAudio).toBe(false)
@@ -193,6 +208,13 @@ describe('queue persistence', () => {
 describe('resolveRestoredState', () => {
   it('marks a job that was running as interrupted so it can be retried', () => {
     expect(resolveRestoredState(stored({ status: 'running' }), true)).toEqual({
+      status: 'failed',
+      error: 'interrupted'
+    })
+  })
+
+  it('marks a paused job as interrupted because its encoder is gone', () => {
+    expect(resolveRestoredState(stored({ status: 'paused' }), true)).toEqual({
       status: 'failed',
       error: 'interrupted'
     })

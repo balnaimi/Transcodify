@@ -300,6 +300,13 @@ export default function SettingsPage({
               hint={t('settings.restoreQueueHint')}
             />
             <Toggle
+              id="notify-finish"
+              checked={settings.notifyOnFinish}
+              onChange={(checked) => void patch({ notifyOnFinish: checked }, t('settings.saved'))}
+              label={t('settings.notifyOnFinish')}
+              hint={t('settings.notifyOnFinishHint')}
+            />
+            <Toggle
               id="open-output"
               checked={settings.openOutputWhenDone}
               onChange={(checked) =>

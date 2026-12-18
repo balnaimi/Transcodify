@@ -6,11 +6,12 @@ import type {
   ConvertOptions,
   EngineInfo,
   InspectResult,
+  JobEstimate,
   MediaSide,
   QueueSnapshot,
   Settings
 } from '../shared/types'
-import { resolveTargets } from './ffmpeg/catalog'
+import { findTarget, resolveTargets } from './ffmpeg/catalog'
 import { getEngine, getEngineWithHardware } from './ffmpeg/engine'
 import {
   addJobs,
@@ -18,16 +19,20 @@ import {
   cancelJob,
   clearFinished,
   forgetStoredQueue,
+  listJobs,
+  pauseJob,
   pauseQueue,
   queueSnapshot,
   removeJob,
   restoreQueue,
+  resumeJob,
   retryJob,
   setJobsListener,
   startQueue,
   updateJobOptions
 } from './ffmpeg/jobs'
 import { probeFile } from './ffmpeg/probe'
+import { estimateOutput } from './ffmpeg/estimate'
 import { createPreviewClip, describeSource, openExternally } from './media/sources'
 import { measureQuality } from './media/quality'
 import { loadSettings, saveSettings } from './store'
@@ -124,6 +129,28 @@ function registerIpc(): void {
   )
 
   ipcMain.handle('media:quality', (_e, jobId: string) => measureQuality(String(jobId)))
+  ipcMain.handle('jobs:estimate', async (_e, id: string): Promise<JobEstimate> => {
+    const failed = (error: string): JobEstimate => ({
+      sizeBytes: null,
+      seconds: null,
+      sampleSeconds: 0,
+      error
+    })
+    const job = listJobs().find((item) => item.id === String(id))
+    if (!job) return failed('job-not-found')
+    if (job.status !== 'queued') return failed('not-queued')
+    const engine = await getEngine()
+    if (!engine.available) return failed('engine-missing')
+    const target = findTarget(engine, job.options.targetId)
+    if (!target) return failed('target-unavailable')
+    return estimateOutput({
+      inputPath: job.inputPath,
+      media: job.media,
+      target,
+      options: job.options,
+      engine
+    })
+  })
 
   ipcMain.handle('media:inspect', async (_e, paths: string[]): Promise<InspectResult[]> => {
     const engine = await getEngine()
@@ -171,6 +198,14 @@ function registerIpc(): void {
 
   ipcMain.handle('queue:pause', () => {
     pauseQueue()
+  })
+
+  ipcMain.handle('jobs:pause', (_e, id: string) => {
+    pauseJob(String(id))
+  })
+
+  ipcMain.handle('jobs:resume', (_e, id: string) => {
+    resumeJob(String(id))
   })
 
   ipcMain.handle('jobs:cancel', (_e, id: string) => {

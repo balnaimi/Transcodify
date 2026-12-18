@@ -3,12 +3,16 @@ import type {
   AspectMode,
   ConvertOptions,
   JobKind,
+  MediaInfo,
+  MediaStreamInfo,
   OutputTarget,
   QualityPreset,
   ResolutionPreset,
   RotateMode
 } from '../../../shared/types'
 import {
+  isTextSubtitleCodec,
+  isTrackIndex,
   normalizeConvertOptions,
   selectionAllowsTargetChange,
   subtitleSupport,
@@ -32,6 +36,8 @@ interface Props {
   scope: OptionsScope
   /** How many files the panel applies to. */
   count: number
+  /** Streams of the single file being edited, when one is available. */
+  media: MediaInfo | null
   onChange: (patch: Partial<ConvertOptions>) => void
   onClearSelection: () => void
 }
@@ -51,12 +57,24 @@ function hasVideo(kind: JobKind): boolean {
   return kind === 'video' || kind === 'video-only'
 }
 
+/** Only fields that actually changed are sent, so batch edits keep per-file choices. */
+function optionPatch(before: ConvertOptions, after: ConvertOptions): Partial<ConvertOptions> {
+  const patch: Partial<ConvertOptions> = {}
+  for (const key of Object.keys(after) as Array<keyof ConvertOptions>) {
+    if (before[key] !== after[key]) {
+      ;(patch as Record<string, unknown>)[key] = after[key]
+    }
+  }
+  return patch
+}
+
 export default function JobOptionsPanel({
   targets,
   options,
   kinds,
   scope,
   count,
+  media,
   onChange,
   onClearSelection
 }: Props) {
@@ -75,15 +93,32 @@ export default function JobOptionsPanel({
     kinds.length === 0 || kinds.some((kind) => kind === 'video' || kind === 'audio')
   const hasAnyVideo =
     kinds.length === 0 || kinds.some((kind) => kind === 'video' || kind === 'video-only')
+  const audioStreams = media ? media.streams.filter((stream) => stream.type === 'audio') : []
+  const subtitleStreams = media ? media.streams.filter((stream) => stream.type === 'subtitle') : []
+  const subtitleMode = current ? subtitleSupport(current) : 'none'
   const trimActive = (options.trimStartSec ?? 0) > 0 || options.trimEndSec != null
-  const canKeepSubtitles =
-    !!current && hasAnyVideo && !options.remux && !trimActive && subtitleSupport(current) !== 'none'
+  const canSelectSubtitles =
+    !!current && hasAnyVideo && !options.remux && !trimActive && subtitleMode !== 'none'
   const allowAllAudio =
     !!current && hasAnyAudio && !options.remux && supportsMultipleAudioTracks(current)
   const canNormalizeAudio =
     !!current && hasAnyAudio && !options.remux && current.audioEncoder !== null
   const trimInvalid =
     options.trimEndSec != null && options.trimEndSec <= (options.trimStartSec ?? 0)
+  const audioFallback =
+    typeof options.audioTracks === 'number' &&
+    (media == null || !audioStreams.some((stream) => stream.index === options.audioTracks))
+  const subtitleFallback =
+    typeof options.subtitleTracks === 'number' &&
+    (media == null || !subtitleStreams.some((stream) => stream.index === options.subtitleTracks))
+  const describeStream = (stream: MediaStreamInfo, position: number): string => {
+    const name =
+      stream.title.trim() ||
+      (stream.language.trim() && stream.language !== 'und' ? stream.language.trim() : '')
+    return [t('convert.trackNumber', { number: position + 1 }), name, stream.codec]
+      .filter(Boolean)
+      .join(' · ')
+  }
 
   const applyOptions = (next: ConvertOptions): void => {
     const target = targets.find((item) => item.id === next.targetId) ?? current
@@ -92,8 +127,24 @@ export default function JobOptionsPanel({
       normalized.audioTracks = 'first'
       normalized.normalizeAudio = false
     }
-    if (!hasAnyVideo) normalized.keepSubtitles = false
-    onChange({ ...normalized, presetId: matchPreset(normalized) })
+    if (!hasAnyVideo) normalized.subtitleTracks = 'none'
+    if (media) {
+      if (
+        typeof normalized.audioTracks === 'number' &&
+        !audioStreams.some((stream) => stream.index === normalized.audioTracks)
+      ) {
+        normalized.audioTracks = 'first'
+      }
+      if (
+        typeof normalized.subtitleTracks === 'number' &&
+        !subtitleStreams.some((stream) => stream.index === normalized.subtitleTracks)
+      ) {
+        normalized.subtitleTracks = 'none'
+      }
+    }
+    const withPreset = { ...normalized, presetId: matchPreset(normalized) }
+    const patch = optionPatch(options, withPreset)
+    if (Object.keys(patch).length > 0) onChange(patch)
   }
 
   const emit = (patch: Partial<ConvertOptions>): void => {
@@ -320,45 +371,91 @@ export default function JobOptionsPanel({
 
         <div className="section-label">{t('convert.tracksTitle')}</div>
 
-        {current?.group === 'video' && current.audioEncoder !== null && hasAnyAudio && (
+        {current && current.audioEncoder !== null && hasAnyAudio && (
           <div className="field">
             <label htmlFor="audio-tracks-select">{t('convert.audioTracks')}</label>
             <select
               id="audio-tracks-select"
-              value={options.audioTracks}
+              value={String(options.audioTracks)}
               disabled={options.remux}
-              onChange={(event) =>
-                emit({ audioTracks: event.target.value === 'all' ? 'all' : 'first' })
-              }
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'first' || value === 'all') {
+                  emit({ audioTracks: value })
+                  return
+                }
+                const index = Number(value)
+                if (isTrackIndex(index)) emit({ audioTracks: index })
+              }}
             >
               <option value="first">{t('convert.audioFirst')}</option>
-              <option value="all" disabled={!allowAllAudio}>
-                {t('convert.audioAll')}
-              </option>
+              {current.group !== 'audio' && (
+                <option value="all" disabled={!allowAllAudio}>
+                  {t('convert.audioAll')}
+                </option>
+              )}
+              {audioStreams.map((stream, index) => (
+                <option key={`audio-${stream.index}`} value={String(stream.index)}>
+                  {describeStream(stream, index)}
+                </option>
+              ))}
+              {audioFallback && (
+                <option value={String(options.audioTracks)}>
+                  {media ? t('convert.trackUnavailable') : t('convert.trackPerFile')}
+                </option>
+              )}
             </select>
-            {!allowAllAudio && <div className="hint">{t('convert.audioAllHint')}</div>}
+            {!allowAllAudio && current.group === 'video' && (
+              <div className="hint">{t('convert.audioAllHint')}</div>
+            )}
+            {audioFallback && !media && <div className="hint">{t('convert.trackPerFileHint')}</div>}
           </div>
         )}
 
-        {hasAnyVideo && current && subtitleSupport(current) !== 'none' && (
+        {hasAnyVideo && current && subtitleMode !== 'none' && (
           <div className="field">
             <label htmlFor="subtitles-select">{t('convert.subtitles')}</label>
             <select
               id="subtitles-select"
-              value={options.keepSubtitles ? 'keep' : 'drop'}
-              disabled={!canKeepSubtitles}
-              onChange={(event) => emit({ keepSubtitles: event.target.value === 'keep' })}
+              value={String(options.subtitleTracks)}
+              disabled={!canSelectSubtitles}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'none' || value === 'all') {
+                  emit({ subtitleTracks: value })
+                  return
+                }
+                const index = Number(value)
+                if (isTrackIndex(index)) emit({ subtitleTracks: index })
+              }}
             >
-              <option value="drop">{t('convert.subtitlesDrop')}</option>
-              <option value="keep">{t('convert.subtitlesKeep')}</option>
+              <option value="none">{t('convert.subtitlesDrop')}</option>
+              <option value="all">{t('convert.subtitlesAll')}</option>
+              {subtitleStreams.map((stream, index) => (
+                <option
+                  key={`subtitle-${stream.index}`}
+                  value={String(stream.index)}
+                  disabled={subtitleMode === 'text' && !isTextSubtitleCodec(stream.codec)}
+                >
+                  {describeStream(stream, index)}
+                </option>
+              ))}
+              {subtitleFallback && (
+                <option value={String(options.subtitleTracks)}>
+                  {media ? t('convert.trackUnavailable') : t('convert.trackPerFile')}
+                </option>
+              )}
             </select>
             <div className="hint">
-              {canKeepSubtitles
-                ? subtitleSupport(current) === 'copy'
+              {canSelectSubtitles
+                ? subtitleMode === 'copy'
                   ? t('convert.subtitlesCopyHint')
                   : t('convert.subtitlesHint')
                 : t('convert.subtitlesBlockedHint')}
             </div>
+            {subtitleFallback && !media && (
+              <div className="hint">{t('convert.trackPerFileHint')}</div>
+            )}
           </div>
         )}
 

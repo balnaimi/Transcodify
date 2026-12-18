@@ -1,6 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
 import path from 'path'
-import type { ConvertOptions, JobInfo, JobStatus, MediaInfo } from '../../shared/types'
+import type {
+  AudioTracksMode,
+  ConvertOptions,
+  JobInfo,
+  JobStatus,
+  MediaInfo,
+  SubtitleTracksMode
+} from '../../shared/types'
+import { isTrackIndex } from '../../shared/media'
 import { getDataDir } from '../paths'
 
 // The queue survives restarts: waiting jobs are restored so a long batch can be
@@ -53,11 +61,27 @@ function isOptions(value: unknown): value is ConvertOptions {
   )
 }
 
+function asAudioTracks(value: unknown): AudioTracksMode {
+  if (value === 'all') return 'all'
+  return isTrackIndex(value) ? value : 'first'
+}
+
+/** Migrate the boolean keepSubtitles field used through version 1.2. */
+function asSubtitleTracks(value: unknown, legacyKeep: unknown): SubtitleTracksMode {
+  if (value === 'all' || value === 'none') return value
+  if (isTrackIndex(value)) return value
+  return legacyKeep === true ? 'all' : 'none'
+}
+
 function asJob(value: unknown): PersistedJob | null {
   const input = value as Partial<PersistedJob> | null
   if (!input) return null
   if (!isString(input.id) || !isString(input.inputPath) || !isString(input.outputPath)) return null
   if (!isOptions(input.options)) return null
+  const legacy = input.options as ConvertOptions & {
+    keepSubtitles?: unknown
+    subtitleTracks?: unknown
+  }
   return {
     id: input.id,
     inputPath: input.inputPath,
@@ -68,13 +92,17 @@ function asJob(value: unknown): PersistedJob | null {
     media: (input.media as MediaInfo | null) ?? null,
     kind: input.kind ?? 'unknown',
     options: {
-      ...input.options,
+      targetId: input.options.targetId,
+      quality: input.options.quality,
+      resolution: input.options.resolution,
+      hardware: input.options.hardware,
+      remux: input.options.remux,
       sizeTargetMb:
         typeof input.options.sizeTargetMb === 'number' ? input.options.sizeTargetMb : null,
       aspect: input.options.aspect === 'vertical' ? 'vertical' : 'source',
       presetId: typeof input.options.presetId === 'string' ? input.options.presetId : null,
-      audioTracks: input.options.audioTracks === 'all' ? 'all' : 'first',
-      keepSubtitles: input.options.keepSubtitles === true,
+      audioTracks: asAudioTracks(input.options.audioTracks),
+      subtitleTracks: asSubtitleTracks(legacy.subtitleTracks, legacy.keepSubtitles),
       trimStartSec:
         typeof input.options.trimStartSec === 'number' &&
         Number.isFinite(input.options.trimStartSec) &&
@@ -110,7 +138,9 @@ export function resolveRestoredState(
   entry: PersistedJob,
   inputExists: boolean
 ): { status: JobStatus; error: string | null } {
-  if (entry.status === 'running') return { status: 'failed', error: 'interrupted' }
+  if (entry.status === 'running' || entry.status === 'paused') {
+    return { status: 'failed', error: 'interrupted' }
+  }
   if (entry.status === 'queued' && !inputExists) return { status: 'failed', error: 'input-missing' }
   return { status: entry.status, error: entry.error }
 }

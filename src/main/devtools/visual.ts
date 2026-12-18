@@ -32,6 +32,18 @@ async function click(win: BrowserWindow, expression: string): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 900))
 }
 
+async function waitForDom(
+  win: BrowserWindow,
+  expression: string,
+  timeoutMs = 30000
+): Promise<void> {
+  const startedAt = Date.now()
+  while (!(await win.webContents.executeJavaScript(expression, true))) {
+    if (Date.now() - startedAt > timeoutMs) throw new Error('visual: timed out waiting for DOM')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+}
+
 async function capture(
   win: BrowserWindow,
   directory: string,
@@ -90,7 +102,7 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
         aspect: 'source',
         presetId: null,
         audioTracks: 'first',
-        keepSubtitles: true,
+        subtitleTracks: 'all',
         trimStartSec: null,
         trimEndSec: null,
         normalizeAudio: false,
@@ -133,6 +145,16 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
       }
     },
     {
+      name: 'convert-estimate',
+      prepare: async () => {
+        await click(
+          win,
+          `document.querySelector('.job-card [data-action="estimate"]').click(); true`
+        )
+        await waitForDom(win, `document.querySelector('.job-estimate') !== null`)
+      }
+    },
+    {
       name: 'settings',
       prepare: async () => {
         await click(win, `document.querySelector('[data-nav="settings"]').click(); true`)
@@ -160,7 +182,9 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
       prepare: async () => {
         await click(win, `document.querySelector('.modal-backdrop')?.click(); true`)
         await waitFor(() =>
-          listJobs().every((job) => job.status !== 'queued' && job.status !== 'running')
+          listJobs().every(
+            (job) => job.status !== 'queued' && job.status !== 'running' && job.status !== 'paused'
+          )
         )
         // Convert one audio file so the player shows its audio layout.
         await addJobs({

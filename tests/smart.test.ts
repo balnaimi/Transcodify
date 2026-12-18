@@ -86,7 +86,7 @@ const OPTIONS: ConvertOptions = {
   aspect: 'source',
   presetId: null,
   audioTracks: 'first',
-  keepSubtitles: false,
+  subtitleTracks: 'none',
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,

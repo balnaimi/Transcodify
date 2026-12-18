@@ -69,6 +69,11 @@ function finiteNonNegative(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 }
 
+/** True for a non-negative integer media stream index. */
+export function isTrackIndex(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
 /**
  * Fill defaults for newly added conversion options and drop combinations the target
  * cannot honour. The plan also calls this so restored or hand-edited options remain
@@ -78,21 +83,36 @@ export function normalizeConvertOptions(
   options: ConvertOptions,
   target: OutputTarget
 ): ConvertOptions {
+  const legacy = options as ConvertOptions & { keepSubtitles?: boolean }
+  const audioTracks =
+    options.audioTracks === 'all' || isTrackIndex(options.audioTracks)
+      ? options.audioTracks
+      : 'first'
+  const subtitleTracks =
+    options.subtitleTracks === 'all' || isTrackIndex(options.subtitleTracks)
+      ? options.subtitleTracks
+      : options.subtitleTracks === 'none'
+        ? 'none'
+        : legacy.keepSubtitles === true
+          ? 'all'
+          : 'none'
   const next: ConvertOptions = {
     ...options,
-    audioTracks: options.audioTracks === 'all' ? 'all' : 'first',
-    keepSubtitles: options.keepSubtitles === true,
+    audioTracks,
+    subtitleTracks,
     trimStartSec: finiteNonNegative(options.trimStartSec),
     trimEndSec: finiteNonNegative(options.trimEndSec),
     normalizeAudio: options.normalizeAudio === true,
     rotate:
       options.rotate === 90 || options.rotate === 180 || options.rotate === 270 ? options.rotate : 0
   }
+  delete (next as ConvertOptions & { keepSubtitles?: unknown }).keepSubtitles
 
-  if (!supportsMultipleAudioTracks(target)) next.audioTracks = 'first'
+  if (!supportsMultipleAudioTracks(target) && next.audioTracks === 'all') next.audioTracks = 'first'
+  if (target.audioEncoder === null) next.audioTracks = 'first'
   if (target.group !== 'video' || target.videoEncoder === null) next.rotate = 0
   if (target.audioEncoder === null) next.normalizeAudio = false
-  if (subtitleSupport(target) === 'none' || target.group !== 'video') next.keepSubtitles = false
+  if (subtitleSupport(target) === 'none' || target.group !== 'video') next.subtitleTracks = 'none'
 
   return next
 }
@@ -184,7 +204,7 @@ export function adaptOptions(
     normalized.normalizeAudio = false
   }
   if (!hasVideoStream(kind)) {
-    normalized.keepSubtitles = false
+    normalized.subtitleTracks = 'none'
     normalized.rotate = 0
   }
   return normalized

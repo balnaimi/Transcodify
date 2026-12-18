@@ -26,7 +26,7 @@
     "note": "AppImage · English and Arabic · CC BY-NC-SA 4.0",
     "chipLocal": "No uploads",
     "chipHardware": "Hardware aware",
-    "imageAlt": "The Transcodify conversion queue showing two videos and output settings"
+    "imageAlt": "The Transcodify conversion queue with a preflight size and time estimate"
   },
   "stats": {
     "label": "At a glance",
@@ -45,13 +45,13 @@
     "formatsTitle": "The full FFmpeg toolbox",
     "formatsBody": "MP4, MKV, WebM, MOV, AVI, MP3, FLAC, Opus and more: 36 checked output targets. Remux without re-encoding, crop to vertical, or extract only the audio.",
     "tracksTitle": "Tracks and light edits",
-    "tracksBody": "Keep the first audio track or every compatible audio track, carry text subtitles into the output, trim start and end in seconds, rotate, and normalize loudness without leaving the queue.",
+    "tracksBody": "Choose a specific audio or subtitle track by name, or keep every compatible track. Carry text subtitles into the output, trim start and end in seconds, rotate, and normalize loudness without leaving the queue.",
     "hardwareTitle": "Hardware when it helps",
     "hardwareBody": "Transcodify probes VAAPI, NVENC, AMF, QSV and VideoToolbox with a real test encode, then falls back to the CPU when needed.",
     "queueTitle": "A queue that behaves",
-    "queueBody": "Add a batch, watch live speed and time remaining, cancel or retry one file. The queue returns after a restart.",
+    "queueBody": "Add a batch, watch live speed and time remaining, pause or resume an active job, and cancel or retry one file. The machine stays awake while work runs, a desktop notification reports when the queue finishes in the background, and the queue returns after a restart.",
     "sizeTitle": "Land on a target size",
-    "sizeBody": "Set a limit such as 15 MB. The bitrate is calculated from the duration and encoded in two passes to stay under it.",
+    "sizeBody": "Set a limit such as 15 MB. The bitrate is calculated from the duration and encoded in two passes, and a short preflight sample estimates size and time before you start.",
     "compareTitle": "See the difference",
     "compareBody": "Play the original and the result side by side, keep the same position, and measure quality with VMAF.",
     "privacyTitle": "Private by architecture",
@@ -65,17 +65,17 @@
     "step1Title": "Drop your media",
     "step1Body": "Drag in video, audio, or animated images. Transcodify reads each file and offers only the settings that can apply.",
     "step2Title": "Shape the recipe",
-    "step2Body": "Choose a platform preset, set a target size, adjust resolution, and pick CPU or hardware acceleration.",
+    "step2Body": "Choose a platform preset, estimate the output, set a target size, adjust resolution, and pick CPU or hardware acceleration.",
     "step3Title": "Convert and review",
-    "step3Body": "Start the queue, inspect the exact FFmpeg command, retry failures, or compare the output in the built-in player."
+    "step3Body": "Start the queue, pause or resume a job, inspect the exact FFmpeg command, retry failures, or compare the output in the built-in player."
   },
   "screenshots": {
     "eyebrow": "A closer look",
     "title": "Quiet surfaces. Sharp controls.",
     "lede": "A dark-first studio that does not hide the details when you need them.",
-    "convertAlt": "Conversion queue with live output settings",
-    "convertTitle": "Queue at a glance",
-    "convertBody": "Every file shows its target, progress, and status.",
+    "convertAlt": "Conversion queue with a preflight size and time estimate",
+    "convertTitle": "Estimate before you start",
+    "convertBody": "Every file shows its target and status, with an approximate size and time from a short sample.",
     "settingsAlt": "Settings for the engine, output, appearance, and about sections",
     "settingsTitle": "Settings without clutter",
     "settingsBody": "Engine diagnostics, naming, and appearance in one calm grid.",

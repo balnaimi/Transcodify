@@ -36,16 +36,19 @@ into a control panel.
 - **36 checked output targets.** MP4, MKV, WebM, MOV, AVI, MPEG-TS, FLV, WMV, OGV, 3GP, GIF,
   WebP, APNG, MP3, AAC, Opus, Vorbis, FLAC, WAV, AIFF, AC-3, E-AC-3, MP2, WMA, AMR, and ALAC.
 - **Remux without re-encoding.** Change the container in seconds when the source codecs fit.
-- **Tracks and subtitles.** Keep the first audio track or all audio tracks the target supports, and
-  carry text subtitles into MP4, MOV, MKV, or WebM. Image-based subtitles are copied when the
-  container can hold them.
+- **Tracks and subtitles.** Choose a specific audio or subtitle track by language, title, or codec,
+  or keep the first/all tracks. Text subtitles are converted for MP4, MOV, MKV, or WebM; image-based
+  subtitles are copied when the container can hold them.
 - **Light edits in the queue.** Trim by seconds, rotate video in 90-degree steps, and normalize
   loudness to about -16 LUFS. Metadata and chapters are preserved when the container supports them;
   chapter markers are dropped when trimming.
+- **Estimate before you start.** Encode a five-second sample with the real plan to estimate output
+  size and conversion time, including two-pass target-size jobs.
 - **Hardware acceleration with a safe fallback.** VAAPI, NVENC, AMF, QSV, and VideoToolbox are
   validated with a real test encode and fall back to CPU if anything fails.
-- **A queue you can trust.** Batch files, live progress, speed, ETA, cancel and retry. The queue
-  survives a restart.
+- **A queue you can trust.** Batch files, live progress, speed, ETA, per-job pause and resume,
+  cancel and retry. The machine stays awake while work is running, a desktop notification reports
+  when the queue finishes in the background, and the queue survives a restart.
 - **Sensible presets and precise controls.** Quality, resolution, framing, hardware mode, or a full
   custom recipe.
 - **Target-size mode.** Ask for 15 MB and Transcodify derives the bitrate from duration, then

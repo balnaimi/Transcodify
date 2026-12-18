@@ -10,6 +10,7 @@ import {
 } from '../../shared/media'
 import type {
   AccelKind,
+  AudioTracksMode,
   ConvertOptions,
   EngineInfo,
   MediaInfo,
@@ -116,22 +117,22 @@ function videoMap(media: MediaInfo | null): string {
   return media?.video ? `0:${media.video.index}` : '0:v:0?'
 }
 
-function audioMap(media: MediaInfo | null): string {
-  return media?.audio ? `0:${media.audio.index}` : '0:a:0?'
-}
-
 /** Explicit `-map` destinations for the selected audio streams. */
-function audioMaps(media: MediaInfo | null, mode: 'first' | 'all'): string[] {
+function audioMaps(media: MediaInfo | null, mode: AudioTracksMode): string[] {
   if (!media) return ['0:a:0?']
   const audioStreams = media.streams.filter((stream) => stream.type === 'audio')
   if (audioStreams.length === 0) return []
   if (mode === 'all') return audioStreams.map((stream) => `0:${stream.index}`)
+  if (typeof mode === 'number') {
+    const selected = audioStreams.find((stream) => stream.index === mode)
+    if (selected) return [`0:${selected.index}`]
+  }
   const first = media.audio ?? audioStreams[0]
   return [`0:${first.index}`]
 }
 
 /** How many audio streams the selected output will contain. */
-function audioTrackCount(media: MediaInfo | null, mode: 'first' | 'all'): number {
+function audioTrackCount(media: MediaInfo | null, mode: AudioTracksMode): number {
   if (mode !== 'all' || !media) return 1
   return Math.max(1, media.streams.filter((stream) => stream.type === 'audio').length)
 }
@@ -434,7 +435,7 @@ export function buildPlan(req: PlanRequest): Plan {
   const options = normalizeConvertOptions(req.options, target)
   const q = QUALITY_LEVELS[options.quality]
   // Remux ignores these preferences; keep them stored so toggling remux off restores them.
-  const mappedAudioTracks = options.remux ? 'first' : options.audioTracks
+  const mappedAudioTracks: AudioTracksMode = options.remux ? 'first' : options.audioTracks
   const notes: string[] = []
   const trim = trimWindow(media?.durationSec ?? 0, options)
 
@@ -509,21 +510,36 @@ export function buildPlan(req: PlanRequest): Plan {
 
   // --- maps -----------------------------------------------------------------
   const keepCover = isAudioOnly && media?.coverArt != null && COVER_CONTAINERS.has(target.container)
-  const audioMapsSelected = isAudioOnly ? [audioMap(media)] : audioMaps(media, mappedAudioTracks)
+  const audioMapsSelected = audioMaps(media, mappedAudioTracks)
   const subtitleKind =
-    !trim.applied && !options.remux && options.keepSubtitles ? subtitleSupport(target) : 'none'
-  const subtitleStreams =
-    media && subtitleKind !== 'none' && !isAudioOnly
-      ? media.streams.filter(
-          (stream) =>
-            stream.type === 'subtitle' &&
-            (subtitleKind === 'copy' || isTextSubtitleCodec(stream.codec))
-        )
-      : []
+    !trim.applied && !options.remux && options.subtitleTracks !== 'none'
+      ? subtitleSupport(target)
+      : 'none'
+  const allSubtitleStreams = media?.streams.filter((stream) => stream.type === 'subtitle') ?? []
+  const usableSubtitle = (stream: MediaInfo['streams'][number]): boolean =>
+    subtitleKind === 'copy' || isTextSubtitleCodec(stream.codec)
+  let subtitleStreams: MediaInfo['streams'] = []
+  if (media && subtitleKind !== 'none' && !isAudioOnly) {
+    if (options.subtitleTracks === 'all') {
+      subtitleStreams = allSubtitleStreams.filter(usableSubtitle)
+    } else if (typeof options.subtitleTracks === 'number') {
+      const selected = allSubtitleStreams.find((stream) => stream.index === options.subtitleTracks)
+      if (selected != null) {
+        if (usableSubtitle(selected)) subtitleStreams = [selected]
+        else {
+          notes.push(
+            'subtitles: the selected image-based track cannot be stored in this container and was dropped'
+          )
+        }
+      } else {
+        notes.push('subtitles: the selected track was not found and was dropped')
+      }
+    }
+  }
   if (
     media &&
-    options.keepSubtitles &&
     subtitleKind === 'text' &&
+    options.subtitleTracks === 'all' &&
     subtitleStreams.length < media.subtitleCount
   ) {
     notes.push('subtitles: image-based tracks cannot be stored in this container and were dropped')

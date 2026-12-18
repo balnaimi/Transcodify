@@ -142,7 +142,7 @@ function options(overrides: Partial<ConvertOptions> = {}): ConvertOptions {
     hardware: 'cpu',
     remux: false,
     audioTracks: 'first',
-    keepSubtitles: false,
+    subtitleTracks: 'none',
     trimStartSec: null,
     trimEndSec: null,
     normalizeAudio: false,
@@ -368,7 +368,7 @@ describe('tracks, subtitles and timing', () => {
   })
 
   it('converts or copies text subtitles without dropping supported tracks', () => {
-    const mp4 = planFor(engine(), 'mp4-h264', { keepSubtitles: true }, subtitleMedia()).args.join(
+    const mp4 = planFor(engine(), 'mp4-h264', { subtitleTracks: 'all' }, subtitleMedia()).args.join(
       ' '
     )
     expect(mp4).toContain('-map 0:2')
@@ -376,23 +376,29 @@ describe('tracks, subtitles and timing', () => {
     expect(mp4).toContain('-c:s mov_text')
     expect(mp4).not.toContain('-sn')
 
-    const mkv = planFor(engine(), 'mkv-h264', { keepSubtitles: true }, subtitleMedia()).args.join(
+    const mkv = planFor(engine(), 'mkv-h264', { subtitleTracks: 'all' }, subtitleMedia()).args.join(
       ' '
     )
     expect(mkv).toContain('-map 0:2')
     expect(mkv).toContain('-map 0:3')
     expect(mkv).toContain('-c:s copy')
 
-    const webm = planFor(engine(), 'webm-vp9', { keepSubtitles: true }, subtitleMedia()).args.join(
-      ' '
-    )
+    const webm = planFor(
+      engine(),
+      'webm-vp9',
+      { subtitleTracks: 'all' },
+      subtitleMedia()
+    ).args.join(' ')
     expect(webm).toContain('-map 0:2')
     expect(webm).not.toContain('-map 0:3')
     expect(webm).toContain('-c:s webvtt')
 
-    const avi = planFor(engine(), 'avi-mpeg4', { keepSubtitles: true }, subtitleMedia()).args.join(
-      ' '
-    )
+    const avi = planFor(
+      engine(),
+      'avi-mpeg4',
+      { subtitleTracks: 'all' },
+      subtitleMedia()
+    ).args.join(' ')
     expect(avi).not.toContain('-map 0:2')
     expect(avi).not.toContain('-c:s')
     expect(avi).toContain('-sn')
@@ -406,7 +412,7 @@ describe('tracks, subtitles and timing', () => {
     const trimmed = planFor(
       engine(),
       'mp4-h264',
-      { keepSubtitles: true, trimStartSec: 1 },
+      { subtitleTracks: 'all', trimStartSec: 1 },
       subtitleMedia()
     ).args.join(' ')
     expect(trimmed).toContain('-sn')
@@ -414,11 +420,53 @@ describe('tracks, subtitles and timing', () => {
     expect(trimmed).not.toContain('-c:s')
   })
 
+  it('maps a selected audio track and falls back to the first when it is missing', () => {
+    const info = multiAudioMedia()
+    const second = planFor(engine(), 'mp4-h264', { audioTracks: 2 }, info).args.join(' ')
+    expect(second).toContain('-map 0:2')
+    expect(second).not.toContain('-map 0:1')
+
+    const audioOnly = planFor(engine(), 'mp3', { audioTracks: 2 }, info).args.join(' ')
+    expect(audioOnly).toContain('-map 0:2')
+    expect(audioOnly).not.toContain('-map 0:1')
+
+    const missing = planFor(engine(), 'mp4-h264', { audioTracks: 99 }, info).args.join(' ')
+    expect(missing).toContain('-map 0:1')
+    expect(missing).not.toContain('-map 0:99')
+
+    const remux = planFor(engine(), 'mp4-h264', { audioTracks: 2, remux: true }, info).args.join(
+      ' '
+    )
+    expect(remux).toContain('-map 0:1')
+    expect(remux).not.toContain('-map 0:2')
+  })
+
+  it('maps one selected subtitle track and reports unsupported selections', () => {
+    const info = subtitleMedia()
+    const text = planFor(engine(), 'mp4-h264', { subtitleTracks: 2 }, info).args.join(' ')
+    expect(text).toContain('-map 0:2')
+    expect(text).not.toContain('-map 0:3')
+    expect(text).toContain('-c:s mov_text')
+
+    const image = planFor(engine(), 'mp4-h264', { subtitleTracks: 3 }, info).args.join(' ')
+    expect(image).not.toContain('-map 0:3')
+    expect(image).not.toContain('-c:s')
+    expect(image).toContain('-sn')
+
+    const copied = planFor(engine(), 'mkv-h264', { subtitleTracks: 3 }, info).args.join(' ')
+    expect(copied).toContain('-map 0:3')
+    expect(copied).toContain('-c:s copy')
+
+    const missing = planFor(engine(), 'mp4-h264', { subtitleTracks: 99 }, info)
+    expect(missing.args.join(' ')).not.toContain('-map 0:99')
+    expect(missing.notes.join(' ')).toContain('selected track was not found')
+  })
+
   it('does not carry subtitle tracks through a remux', () => {
     const remux = planFor(
       engine(),
       'mkv-h264',
-      { remux: true, keepSubtitles: true, audioTracks: 'all' },
+      { remux: true, subtitleTracks: 'all', audioTracks: 'all' },
       subtitleMedia()
     ).args.join(' ')
     expect(remux).toContain('-c copy')

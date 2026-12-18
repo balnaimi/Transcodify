@@ -14,7 +14,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ffmpegPath: null,
   deleteSource: false,
   restoreQueue: true,
-  openOutputWhenDone: false
+  openOutputWhenDone: false,
+  notifyOnFinish: true
 }
 
 function settingsPath(): string {
@@ -84,7 +85,9 @@ export function normalizeSettings(raw: unknown, fallback: Settings): Settings {
         ? input.openOutputWhenDone
         : fallback.openOutputWhenDone,
     restoreQueue:
-      typeof input.restoreQueue === 'boolean' ? input.restoreQueue : fallback.restoreQueue
+      typeof input.restoreQueue === 'boolean' ? input.restoreQueue : fallback.restoreQueue,
+    notifyOnFinish:
+      typeof input.notifyOnFinish === 'boolean' ? input.notifyOnFinish : fallback.notifyOnFinish
   }
 }
 

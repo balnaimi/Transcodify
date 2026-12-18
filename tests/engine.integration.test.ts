@@ -6,6 +6,7 @@ import { readCapabilities } from '../src/main/ffmpeg/capabilities'
 import { findTarget, resolveTargets } from '../src/main/ffmpeg/catalog'
 import { buildPlan } from '../src/main/ffmpeg/plan'
 import { probeDuration, probeFile } from '../src/main/ffmpeg/probe'
+import { estimateOutput } from '../src/main/ffmpeg/estimate'
 import { jobKind } from '../src/shared/media'
 import type { ConvertOptions } from '../src/shared/types'
 
@@ -26,7 +27,7 @@ const options: ConvertOptions = {
   hardware: 'cpu',
   remux: false,
   audioTracks: 'first',
-  keepSubtitles: false,
+  subtitleTracks: 'none',
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
@@ -208,6 +209,70 @@ describe.skipIf(!engineAvailable)('bundled engine integration', () => {
     expect(converted.coverArt?.attachedPic).toBe(true)
   }, 120000)
 
+  it('estimates a two-pass target-size job with a scaled sample', async () => {
+    mkdirSync(TMP, { recursive: true })
+    const input = join(TMP, 'estimate.mkv')
+    const created = spawnSync(
+      FFMPEG,
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x240:rate=25:duration=10',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=10',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'ultrafast',
+        '-c:a',
+        'aac',
+        '-shortest',
+        '-y',
+        input
+      ],
+      { encoding: 'utf8' }
+    )
+    expect(created.status).toBe(0)
+
+    const caps = await readCapabilities(FFMPEG)
+    const engine = {
+      available: true,
+      source: 'bundled' as const,
+      ffmpegPath: FFMPEG,
+      ffprobePath: FFPROBE,
+      version: caps.version,
+      videoEncoders: caps.videoEncoders,
+      audioEncoders: caps.audioEncoders,
+      muxers: caps.muxers,
+      hardware: { vaapiDevice: null, hwaccels: caps.hwaccels, accelerators: [], detectedAt: 0 },
+      error: null
+    }
+    const target = findTarget(engine, 'mp4-h264')!
+    const media = await probeFile(FFPROBE, input)
+    const estimate = await estimateOutput({
+      inputPath: input,
+      media,
+      target,
+      options: {
+        ...options,
+        targetId: 'mp4-h264',
+        resolution: 'source',
+        sizeTargetMb: 5
+      },
+      engine
+    })
+    expect(estimate.error).toBeNull()
+    expect(estimate.sampleSeconds).toBeGreaterThan(4.5)
+    expect(estimate.sizeBytes).toBe(5 * 1024 * 1024)
+    expect(estimate.seconds).toBeGreaterThan(0)
+  }, 120000)
+
   it('preserves extra audio tracks and subtitles, and honours trim and rotation', async () => {
     mkdirSync(TMP, { recursive: true })
     const subtitleFile = join(TMP, 'fidelity.srt')
@@ -253,6 +318,12 @@ describe.skipIf(!engineAvailable)('bundled engine integration', () => {
         'aac',
         '-c:s',
         'srt',
+        '-metadata:s:a:0',
+        'language=eng',
+        '-metadata:s:a:1',
+        'language=ara',
+        '-metadata:s:s:0',
+        'language=fra',
         '-y',
         input
       ],
@@ -289,7 +360,7 @@ describe.skipIf(!engineAvailable)('bundled engine integration', () => {
         targetId: 'mp4-h264',
         resolution: 'source',
         audioTracks: 'all',
-        keepSubtitles: true,
+        subtitleTracks: 'all',
         normalizeAudio: true
       },
       engine
@@ -313,7 +384,7 @@ describe.skipIf(!engineAvailable)('bundled engine integration', () => {
         targetId: 'mp4-h264',
         resolution: 'source',
         audioTracks: 'all',
-        keepSubtitles: false,
+        subtitleTracks: 'none',
         normalizeAudio: false,
         trimStartSec: 0.5,
         trimEndSec: 1.5
@@ -337,7 +408,7 @@ describe.skipIf(!engineAvailable)('bundled engine integration', () => {
         targetId: 'mp4-h264',
         resolution: 'source',
         audioTracks: 'first',
-        keepSubtitles: false,
+        subtitleTracks: 'none',
         normalizeAudio: false,
         rotate: 90
       },
@@ -348,5 +419,52 @@ describe.skipIf(!engineAvailable)('bundled engine integration', () => {
     const rotated = await probeFile(FFPROBE, rotatedOutput)
     expect(rotated.video?.width).toBe(240)
     expect(rotated.video?.height).toBe(320)
+
+    const secondAudio = media.streams.filter((stream) => stream.type === 'audio')[1]
+    const subtitleTrack = media.streams.find((stream) => stream.type === 'subtitle')!
+    const specificOutput = join(TMP, 'fidelity-specific.mp4')
+    const specificPlan = buildPlan({
+      inputPath: input,
+      outputPath: specificOutput,
+      media,
+      target,
+      options: {
+        ...options,
+        targetId: 'mp4-h264',
+        resolution: 'source',
+        audioTracks: secondAudio.index,
+        subtitleTracks: subtitleTrack.index,
+        normalizeAudio: false
+      },
+      engine
+    })
+    const specificResult = spawnSync(FFMPEG, specificPlan.args, { encoding: 'utf8' })
+    expect(specificResult.status).toBe(0)
+    const selected = await probeFile(FFPROBE, specificOutput)
+    const selectedAudio = selected.streams.filter((stream) => stream.type === 'audio')
+    const selectedSubtitles = selected.streams.filter((stream) => stream.type === 'subtitle')
+    expect(selectedAudio).toHaveLength(1)
+    expect(selectedAudio[0].language).toBe('ara')
+    expect(selectedSubtitles).toHaveLength(1)
+    expect(selectedSubtitles[0].language).toBe('fra')
+
+    const estimate = await estimateOutput({
+      inputPath: input,
+      media,
+      target,
+      options: {
+        ...options,
+        targetId: 'mp4-h264',
+        resolution: 'source',
+        audioTracks: 'all',
+        subtitleTracks: 'all'
+      },
+      engine
+    })
+    expect(estimate.error).toBeNull()
+    expect(estimate.sampleSeconds).toBeGreaterThan(1.5)
+    expect(estimate.sampleSeconds).toBeLessThanOrEqual(5)
+    expect(estimate.sizeBytes).toBeGreaterThan(0)
+    expect(estimate.seconds).toBeGreaterThan(0)
   }, 120000)
 })

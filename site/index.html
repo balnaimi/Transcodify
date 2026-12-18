@@ -181,7 +181,7 @@
               </div>
               <img
                 src="assets/screenshots/app-convert.png"
-                alt="The Transcodify conversion queue showing two videos and output settings"
+                alt="The Transcodify conversion queue with a preflight size and time estimate"
                 data-i18n-alt="hero.imageAlt"
                 width="1200"
                 height="780"
@@ -314,9 +314,9 @@
               <div class="feature-copy">
                 <h3 data-i18n="features.tracksTitle">Tracks and light edits</h3>
                 <p data-i18n="features.tracksBody">
-                  Keep the first audio track or every compatible audio track, carry text subtitles
-                  into the output, trim start and end in seconds, rotate, and normalize loudness
-                  without leaving the queue.
+                  Choose a specific audio or subtitle track by name, or keep every compatible track.
+                  Carry text subtitles into the output, trim start and end in seconds, rotate, and
+                  normalize loudness without leaving the queue.
                 </p>
               </div>
               <ul class="format-chips" aria-hidden="true">
@@ -372,8 +372,10 @@
               </div>
               <h3 data-i18n="features.queueTitle">A queue that behaves</h3>
               <p data-i18n="features.queueBody">
-                Add a batch, watch live speed and time remaining, cancel or retry one file. The
-                queue returns after a restart.
+                Add a batch, watch live speed and time remaining, pause or resume an active job, and
+                cancel or retry one file. The machine stays awake while work runs, a desktop
+                notification reports when the queue finishes in the background, and the queue
+                returns after a restart.
               </p>
             </article>
 
@@ -397,7 +399,8 @@
               <h3 data-i18n="features.sizeTitle">Land on a target size</h3>
               <p data-i18n="features.sizeBody">
                 Set a limit such as 15 MB. The bitrate is calculated from the duration and encoded
-                in two passes to stay under it.
+                in two passes, and a short preflight sample estimates size and time before you
+                start.
               </p>
             </article>
 
@@ -480,16 +483,16 @@
               <span class="step-number">02</span>
               <h3 data-i18n="workflow.step2Title">Shape the recipe</h3>
               <p data-i18n="workflow.step2Body">
-                Choose a platform preset, set a target size, adjust resolution, and pick CPU or
-                hardware acceleration.
+                Choose a platform preset, estimate the output, set a target size, adjust resolution,
+                and pick CPU or hardware acceleration.
               </p>
             </article>
             <article class="step">
               <span class="step-number">03</span>
               <h3 data-i18n="workflow.step3Title">Convert and review</h3>
               <p data-i18n="workflow.step3Body">
-                Start the queue, inspect the exact FFmpeg command, retry failures, or compare the
-                output in the built-in player.
+                Start the queue, pause or resume a job, inspect the exact FFmpeg command, retry
+                failures, or compare the output in the built-in player.
               </p>
             </article>
           </div>
@@ -509,16 +512,17 @@
             <figure class="shot">
               <img
                 src="assets/screenshots/app-convert.png"
-                alt="Conversion queue with live output settings"
+                alt="Conversion queue with a preflight size and time estimate"
                 data-i18n-alt="screenshots.convertAlt"
                 width="1200"
                 height="780"
                 loading="lazy"
               />
               <figcaption>
-                <strong data-i18n="screenshots.convertTitle">Queue at a glance</strong>
+                <strong data-i18n="screenshots.convertTitle">Estimate before you start</strong>
                 <span data-i18n="screenshots.convertBody"
-                  >Every file shows its target, progress, and status.</span
+                  >Every file shows its target and status, with an approximate size and time from a
+                  short sample.</span
                 >
               </figcaption>
             </figure>

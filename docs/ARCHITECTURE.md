@@ -34,12 +34,16 @@ Main process
    classified as video with audio, video without audio, audio, or unknown, and settings are adapted
    so audio-only files never receive a video target.
 2. **Plan.** `src/main/ffmpeg/plan.ts` turns a target, quality, resolution, framing, hardware mode,
-   optional target size, track selection, and trim/rotation/loudness edits into an explicit FFmpeg
-   argument vector. Shared helpers decide which audio and subtitle tracks the target can carry.
-   FFmpeg command lines are displayed and copyable so every output is reproducible.
+   optional target size, specific track selection, and trim/rotation/loudness edits into an explicit
+   FFmpeg argument vector. Shared helpers decide which audio and subtitle tracks the target can
+   carry. A preflight estimate can encode a five-second sample with the same plan and scale its
+   measured size and wall-clock time to the effective duration. FFmpeg command lines are displayed
+   and copyable so every output is reproducible.
 3. **Queue.** Jobs remain explicit until the user starts them. Progress is parsed from FFmpeg's
-   `-progress` stream. Jobs can be paused, cancelled, retried, removed, and restored after a
-   restart.
+   `-progress` stream. Jobs can be paused and resumed individually, cancelled, retried, removed,
+   and restored after a restart (paused jobs return as interrupted). The app keeps the machine
+   awake while work can run and, when enabled, posts a localized completion notification if the
+   window is in the background.
 4. **Verify.** After encoding, the output is inspected with `ffprobe`. Partial files are cleaned up
    on failure or cancellation.
 5. **Compare.** The player streams either side through `transcodify-media://`, with byte-range

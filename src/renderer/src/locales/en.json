@@ -115,7 +115,6 @@
     "audioAllHint": "Multiple audio tracks are available for MP4, MOV, MKV, WebM, and MPEG-TS outputs, but not in remux mode.",
     "subtitles": "Subtitles",
     "subtitlesDrop": "Drop subtitles",
-    "subtitlesKeep": "Keep text subtitles",
     "subtitlesHint": "Text subtitles are converted for the target container; image-based subtitles are omitted.",
     "subtitlesBlockedHint": "Unavailable while trimming or remuxing.",
     "normalizeAudio": "Normalize loudness",
@@ -130,7 +129,14 @@
     "rotate180": "180°",
     "rotate270": "90° counterclockwise",
     "rotateHint": "Applied after the orientation stored in the source.",
-    "subtitlesCopyHint": "All subtitle tracks are copied into the Matroska output."
+    "subtitlesCopyHint": "Subtitle tracks are copied into the Matroska output.",
+    "trackNumber": "Track {{number}}",
+    "trackPerFile": "Per-file choice",
+    "trackPerFileHint": "Specific tracks can only be chosen for one file at a time.",
+    "trackUnavailable": "Unavailable track",
+    "subtitlesAll": "All subtitles",
+    "pauseJob": "Pause job",
+    "resumeJob": "Resume job"
   },
   "player": {
     "open": "Preview and compare",
@@ -242,7 +248,8 @@
     "running": "Converting",
     "done": "Done",
     "failed": "Failed",
-    "canceled": "Canceled"
+    "canceled": "Canceled",
+    "paused": "Paused"
   },
   "engine": {
     "title": "Engine",
@@ -308,7 +315,9 @@
     "releases": "Releases",
     "issues": "Issue tracker",
     "security": "Security",
-    "license": "License"
+    "license": "License",
+    "notifyOnFinish": "Notify when the queue finishes",
+    "notifyOnFinishHint": "Shows a desktop notification after the last job finishes while the window is in the background."
   },
   "errors": {
     "generic": "An unexpected error occurred",
@@ -347,5 +356,18 @@
     "showFile": "Show file",
     "retry": "Try again",
     "installHint": "Replace the current app file with the downloaded one and start it again."
+  },
+  "notifications": {
+    "finishedTitle": "Conversion finished",
+    "finishedDone": "{{done}} file(s) converted.",
+    "finishedMixed": "{{done}} completed, {{failed}} failed."
+  },
+  "estimate": {
+    "action": "Estimate size and time",
+    "short": "Estimate",
+    "working": "Estimating...",
+    "result": "Estimated: {{size}} · {{time}}",
+    "sampleHint": "Approximate; based on a {{seconds}}-second sample.",
+    "failed": "Could not estimate this job."
   }
 }

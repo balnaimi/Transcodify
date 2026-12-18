@@ -22,13 +22,16 @@ export type ResolutionPreset = 'source' | '2160' | '1440' | '1080' | '720' | '48
 /** Output framing: keep the source aspect ratio or crop to a vertical 9:16 video. */
 export type AspectMode = 'source' | 'vertical'
 
-/** Which audio streams are written to the output. */
-export type AudioTracksMode = 'first' | 'all'
+/** Which audio streams are written to the output: first, all, or one stream index. */
+export type AudioTracksMode = 'first' | 'all' | number
+
+/** Which subtitle streams are written to the output: none, all, or one stream index. */
+export type SubtitleTracksMode = 'none' | 'all' | number
 
 /** Clockwise rotation applied after the source's own orientation metadata. */
 export type RotateMode = 0 | 90 | 180 | 270
 
-export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
+export type JobStatus = 'queued' | 'running' | 'paused' | 'done' | 'failed' | 'canceled'
 
 /**
  * What the source file actually contains, detected from ffprobe. Drives which
@@ -74,6 +77,8 @@ export interface Settings {
   /** Restore the queue saved by the previous session on startup. */
   restoreQueue: boolean
   openOutputWhenDone: boolean
+  /** Show a desktop notification when the queue drains in the background. */
+  notifyOnFinish: boolean
 }
 
 export type EngineSource = 'custom' | 'bundled' | 'system' | 'missing'
@@ -175,10 +180,10 @@ export interface ConvertOptions {
   aspect: AspectMode
   /** Preset the options came from, for the UI to show the active one. */
   presetId: string | null
-  /** Keep only the first audio stream, or every audio stream the target allows. */
+  /** First audio stream, every compatible audio stream, or one stream index. */
   audioTracks: AudioTracksMode
-  /** Preserve subtitle tracks in containers that can carry them. */
-  keepSubtitles: boolean
+  /** No subtitle streams, every compatible subtitle stream, or one stream index. */
+  subtitleTracks: SubtitleTracksMode
   /** Trim start in seconds; null starts at the beginning of the file. */
   trimStartSec: number | null
   /** Trim end in seconds; null runs to the end of the file. */
@@ -303,6 +308,16 @@ export interface PreviewClipResult {
   url: string
   path: string
   seconds: number
+}
+/** Approximate size/time for a queued job, measured by encoding a short sample. */
+export interface JobEstimate {
+  /** Estimated output size in bytes, null when the sample failed. */
+  sizeBytes: number | null
+  /** Estimated conversion time in seconds, null when the sample failed. */
+  seconds: number | null
+  /** How many seconds of the source were actually encoded. */
+  sampleSeconds: number
+  error: string | null
 }
 
 export interface UpdateProgress {

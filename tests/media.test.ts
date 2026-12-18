@@ -117,7 +117,7 @@ const BASE: ConvertOptions = {
   hardware: 'auto',
   remux: false,
   audioTracks: 'first',
-  keepSubtitles: false,
+  subtitleTracks: 'none',
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
@@ -211,21 +211,21 @@ describe('adaptOptions', () => {
       ...BASE,
       resolution: '1080',
       audioTracks: 'all',
-      keepSubtitles: true,
+      subtitleTracks: 'all',
       normalizeAudio: true,
       rotate: 90
     }
     const audio = adaptOptions(advanced, 'audio', TARGETS)
     expect(audio.targetId).toBe('mp3')
     expect(audio.audioTracks).toBe('first')
-    expect(audio.keepSubtitles).toBe(false)
+    expect(audio.subtitleTracks).toBe('none')
     expect(audio.normalizeAudio).toBe(true)
     expect(audio.rotate).toBe(0)
 
     const silent = adaptOptions(advanced, 'video-only', TARGETS)
     expect(silent.audioTracks).toBe('first')
     expect(silent.normalizeAudio).toBe(false)
-    expect(silent.keepSubtitles).toBe(true)
+    expect(silent.subtitleTracks).toBe('all')
     expect(silent.rotate).toBe(90)
   })
 })
@@ -257,7 +257,7 @@ describe('track and subtitle compatibility', () => {
     const advanced: ConvertOptions = {
       ...BASE,
       audioTracks: 'all',
-      keepSubtitles: true,
+      subtitleTracks: 'all',
       trimStartSec: 2,
       trimEndSec: null,
       normalizeAudio: true,
@@ -268,18 +268,18 @@ describe('track and subtitle compatibility', () => {
       containerTarget('matroska')
     )
     expect(remux.audioTracks).toBe('all')
-    expect(remux.keepSubtitles).toBe(true)
+    expect(remux.subtitleTracks).toBe('all')
     expect(remux.normalizeAudio).toBe(true)
     expect(remux.rotate).toBe(90)
 
     const audio = normalizeConvertOptions(advanced, target('mp3', 'audio'))
     expect(audio.audioTracks).toBe('first')
-    expect(audio.keepSubtitles).toBe(false)
+    expect(audio.subtitleTracks).toBe('none')
     expect(audio.normalizeAudio).toBe(true)
     expect(audio.rotate).toBe(0)
 
     const trimmed = normalizeConvertOptions(advanced, containerTarget('matroska'))
-    expect(trimmed.keepSubtitles).toBe(true)
+    expect(trimmed.subtitleTracks).toBe('all')
     expect(trimmed.audioTracks).toBe('all')
     expect(trimmed.trimStartSec).toBe(2)
     expect(trimmed.normalizeAudio).toBe(true)
@@ -287,7 +287,41 @@ describe('track and subtitle compatibility', () => {
 
     const avi = normalizeConvertOptions(advanced, containerTarget('avi'))
     expect(avi.audioTracks).toBe('first')
-    expect(avi.keepSubtitles).toBe(false)
+    expect(avi.subtitleTracks).toBe('none')
+  })
+
+  it('keeps specific track indexes for compatible targets and clears unusable ones', () => {
+    const specific: ConvertOptions = {
+      ...BASE,
+      audioTracks: 2,
+      subtitleTracks: 3,
+      normalizeAudio: true,
+      rotate: 90
+    }
+    const audio = normalizeConvertOptions(specific, target('mp3', 'audio'))
+    expect(audio.audioTracks).toBe(2)
+    expect(audio.subtitleTracks).toBe('none')
+    expect(audio.normalizeAudio).toBe(true)
+
+    const gif = normalizeConvertOptions(specific, containerTarget('gif', 'video', null))
+    expect(gif.audioTracks).toBe('first')
+    expect(gif.normalizeAudio).toBe(false)
+    expect(gif.subtitleTracks).toBe('none')
+    expect(gif.rotate).toBe(90)
+
+    const matroska = normalizeConvertOptions(specific, containerTarget('matroska'))
+    expect(matroska.audioTracks).toBe(2)
+    expect(matroska.subtitleTracks).toBe(3)
+    expect(matroska.normalizeAudio).toBe(true)
+    expect(matroska.rotate).toBe(90)
+
+    const legacyInput = { ...BASE, keepSubtitles: true } as ConvertOptions & {
+      keepSubtitles?: boolean
+    }
+    delete legacyInput.subtitleTracks
+    const legacy = normalizeConvertOptions(legacyInput, containerTarget('matroska'))
+    expect(legacy.subtitleTracks).toBe('all')
+    expect('keepSubtitles' in legacy).toBe(false)
   })
 
   it('computes trim windows and rejects empty ranges', () => {

@@ -1054,6 +1054,10 @@ svg {
   background: var(--warning-soft);
   color: var(--warning);
 }
+.status-badge.status-paused {
+  background: var(--surface-3);
+  color: var(--warning);
+}
 
 .status-badge.status-running .status-dot {
   animation: pulse-dot 1.2s ease-in-out infinite;
@@ -1130,6 +1134,50 @@ svg {
 .mini-badge.is-warn {
   background: var(--warning-soft);
   color: var(--warning);
+}
+
+.estimate-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.estimate-action:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.estimate-action:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.job-estimate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-inline-start: 41px;
+  color: var(--text-soft);
+  font-size: 10px;
+}
+
+.job-estimate svg {
+  color: var(--text-soft);
 }
 
 .job-progress-row {

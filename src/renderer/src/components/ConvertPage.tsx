@@ -4,6 +4,8 @@ import type {
   AddJobsItem,
   AppState,
   ConvertOptions,
+  JobEstimate,
+  JobInfo,
   JobKind,
   JobStatus,
   QueueSnapshot
@@ -67,7 +69,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
     aspect: 'source',
     presetId: null,
     audioTracks: 'first',
-    keepSubtitles: true,
+    subtitleTracks: 'all',
     trimStartSec: null,
     trimEndSec: null,
     normalizeAudio: false,
@@ -82,25 +84,36 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
   const [askOpen, setAskOpen] = useState(false)
   const [askDir, setAskDir] = useState<string | null>(null)
   const [rememberDir, setRememberDir] = useState(false)
+  const [estimates, setEstimates] = useState<
+    Record<string, { signature: string; result: JobEstimate }>
+  >({})
+  const [estimating, setEstimating] = useState<Set<string>>(new Set())
 
   const detailsJob = detailsJobId ? (jobs.find((job) => job.id === detailsJobId) ?? null) : null
   const playerJob = playerJobId ? (jobs.find((job) => job.id === playerJobId) ?? null) : null
 
   const queued = jobs.filter((job) => job.status === 'queued')
-  const running = jobs.filter((job) => job.status === 'running')
+  const active = jobs.filter((job) => job.status === 'running' || job.status === 'paused')
   const done = jobs.filter((job) => job.status === 'done')
   const failed = jobs.filter((job) => job.status === 'failed')
-  const finished = jobs.filter((job) => job.status !== 'queued' && job.status !== 'running')
+  const finished = jobs.filter(
+    (job) => job.status !== 'queued' && job.status !== 'running' && job.status !== 'paused'
+  )
 
   const counts: Record<QueueFilter, number> = {
     all: jobs.length,
     queued: queued.length,
-    running: running.length,
+    running: active.length,
     done: done.length,
     failed: failed.length
   }
 
-  const visibleJobs = filter === 'all' ? jobs : jobs.filter((job) => job.status === filter)
+  const visibleJobs =
+    filter === 'all'
+      ? jobs
+      : filter === 'running'
+        ? active
+        : jobs.filter((job) => job.status === filter)
 
   const editableSelected = useMemo(
     () => jobs.filter((job) => selected.includes(job.id) && job.status === 'queued'),
@@ -117,6 +130,36 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
     state.settings.outputMode === 'fixed' && state.settings.outputDir
       ? `${t('output.fixedShort')}: ${state.settings.outputDir}`
       : t(`output.mode${state.settings.outputMode === 'ask' ? 'Ask' : 'Source'}`)
+
+  const estimateQueuedJob = useCallback(
+    async (job: JobInfo) => {
+      const signature = JSON.stringify(job.options)
+      setEstimating((current) => new Set(current).add(job.id))
+      try {
+        const result = await window.api.estimateJob(job.id)
+        if (result.error || result.sizeBytes == null || result.seconds == null) {
+          setEstimates((current) => {
+            if (!(job.id in current)) return current
+            const next = { ...current }
+            delete next[job.id]
+            return next
+          })
+          notify(t('estimate.failed'))
+          return
+        }
+        setEstimates((current) => ({ ...current, [job.id]: { signature, result } }))
+      } catch {
+        notify(t('estimate.failed'))
+      } finally {
+        setEstimating((current) => {
+          const next = new Set(current)
+          next.delete(job.id)
+          return next
+        })
+      }
+    },
+    [notify, t]
+  )
 
   const changeOptions = useCallback(
     (patch: Partial<ConvertOptions>) => {
@@ -268,7 +311,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
               type="button"
               className="btn btn-quiet"
               onClick={() => void window.api.cancelAll()}
-              disabled={queued.length + running.length === 0}
+              disabled={queued.length + active.length === 0}
             >
               <Icon name="close" size={16} />
               <span className="btn-label">{t('convert.cancelAll')}</span>
@@ -425,6 +468,12 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                     const selectable = job.status === 'queued'
                     const targetLabel = target ? target.label : job.options.targetId
                     const hasResolution = hasVideoStream(job.kind)
+                    const storedEstimate = estimates[job.id]
+                    const currentEstimate =
+                      storedEstimate?.signature === JSON.stringify(job.options)
+                        ? storedEstimate.result
+                        : null
+                    const isEstimating = estimating.has(job.id)
 
                     return (
                       <article
@@ -432,7 +481,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                         className={
                           'job-card' +
                           (isSelected ? ' is-selected' : '') +
-                          (job.status === 'running' ? ' is-running' : '')
+                          (job.status === 'running' || job.status === 'paused' ? ' is-running' : '')
                         }
                       >
                         <label className={'job-check' + (selectable ? '' : ' is-disabled')}>
@@ -500,8 +549,46 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                                     : t('convert.remuxImpossible')}
                                 </span>
                               )}
+                              {job.status === 'queued' && (
+                                <button
+                                  type="button"
+                                  className="estimate-action"
+                                  title={
+                                    isEstimating ? t('estimate.working') : t('estimate.action')
+                                  }
+                                  aria-label={t('estimate.action')}
+                                  data-action="estimate"
+                                  disabled={isEstimating}
+                                  onClick={() => void estimateQueuedJob(job)}
+                                >
+                                  <Icon name="gauge" size={12} />
+                                  {isEstimating ? t('estimate.working') : t('estimate.short')}
+                                </button>
+                              )}
                             </div>
                           </div>
+
+                          {currentEstimate &&
+                            currentEstimate.seconds !== null &&
+                            currentEstimate.sizeBytes !== null &&
+                            job.status === 'queued' && (
+                              <div
+                                className="job-estimate"
+                                title={t('estimate.sampleHint', {
+                                  seconds: Number(currentEstimate.sampleSeconds.toFixed(1))
+                                })}
+                              >
+                                <Icon name="gauge" size={13} />
+                                <span>
+                                  {t('estimate.result', {
+                                    size: formatBytes(currentEstimate.sizeBytes),
+                                    time: formatDuration(
+                                      Math.max(1, Math.round(currentEstimate.seconds))
+                                    )
+                                  })}
+                                </span>
+                              </div>
+                            )}
 
                           <div className="job-progress-row">
                             <div className="progress">
@@ -552,7 +639,33 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                           >
                             <Icon name="play" size={15} />
                           </button>
-                          {(job.status === 'running' || job.status === 'queued') && (
+                          {job.status === 'running' && (
+                            <button
+                              type="button"
+                              className="action-button"
+                              title={t('convert.pauseJob')}
+                              aria-label={t('convert.pauseJob')}
+                              data-action="pause"
+                              onClick={() => void window.api.pauseJob(job.id)}
+                            >
+                              <Icon name="pause" size={15} />
+                            </button>
+                          )}
+                          {job.status === 'paused' && (
+                            <button
+                              type="button"
+                              className="action-button"
+                              title={t('convert.resumeJob')}
+                              aria-label={t('convert.resumeJob')}
+                              data-action="resume"
+                              onClick={() => void window.api.resumeJob(job.id)}
+                            >
+                              <Icon name="play" size={15} />
+                            </button>
+                          )}
+                          {(job.status === 'running' ||
+                            job.status === 'paused' ||
+                            job.status === 'queued') && (
                             <button
                               type="button"
                               className="action-button"
@@ -641,6 +754,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
               kinds={optionsKinds}
               scope={optionsScope}
               count={editableJobs.length}
+              media={editableJobs.length === 1 ? editableJobs[0].media : null}
               onChange={changeOptions}
               onClearSelection={() => setSelected([])}
             />
