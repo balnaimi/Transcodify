@@ -30,6 +30,9 @@ project follows [Semantic Versioning](https://semver.org/).
 - The built-in player, quality measurement, target-size mode, hardware probing, presets, persistent
   queue, output location modes, color-coded engine diagnostics, and command details are all preserved
   through the redesign.
+- The CI workflow now runs the full FFmpeg conversion matrix against the pinned engine.
+- A development container for Codespaces and VS Code Dev Containers, plus repository-level
+  Copilot instructions that point to the project rules.
 - `npm run format:check`, `npm run test:visual`, and `npm run gen:icon` support the new workflow.
 
 ### Changed

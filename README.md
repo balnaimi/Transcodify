@@ -85,6 +85,8 @@ npm run dev
 ```
 
 In development the app falls back to a system `ffmpeg` when the bundled engine has not been staged.
+A development container is included for Codespaces and VS Code Dev Containers; it installs Node.js 22 and
+runs `npm ci` on creation.
 
 | Command                      | Purpose                                                             |
 | ---------------------------- | ------------------------------------------------------------------- |

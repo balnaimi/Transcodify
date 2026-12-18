@@ -62,3 +62,46 @@ jobs:
           name: app-bundles
           path: out
           retention-days: 5
+
+  engine-matrix:
+    name: Engine matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache bundled FFmpeg
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/.ffmpeg-cache
+            build/ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
+
+      - name: Fetch pinned FFmpeg engine
+        run: npm run fetch:ffmpeg
+
+      - name: Run full conversion matrix
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:engine 2>&1 | tee engine-matrix.log
+
+      - name: Upload matrix log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-matrix-log
+          path: engine-matrix.log
+          if-no-files-found: ignore
+          retention-days: 7
