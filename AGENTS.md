@@ -11,7 +11,7 @@ it does not follow an external repository's design standard.
 
 ## Product rules
 
-- **Stack:** Electron 44, electron-vite 5, React 19, TypeScript, and plain CSS. The visual language
+- **Stack:** Electron 45, electron-vite 6, Vite 8, React 19, TypeScript 6, and plain CSS. The visual language
   lives in `src/renderer/src/styles/global.css`; there is no Tailwind or component library.
 - **Language:** English is the default and the only language used for code, comments, identifiers,
   commit messages, and documentation. Interface copy belongs only in the locale JSON resources:

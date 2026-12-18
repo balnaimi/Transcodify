@@ -5,10 +5,10 @@ and uses the following third-party components, which keep their own licenses.
 
 ## Bundled FFmpeg engine
 
-- **FFmpeg 8.1.4** — <https://ffmpeg.org> — licensed under the **GNU GPL v3** (the build enables
+- **FFmpeg 9.1** — <https://ffmpeg.org> — licensed under the **GNU GPL v3** (the build enables
   GPL components such as libx264, libx265, libxvid, libvpx, libsvtav1, libopus and libmp3lame).
 - Build source: FFmpeg-Builds, release `autobuild-2026-12-18-12-47`
-  (`ffmpeg-n8.1.4-43-gfc652537fd-linux64-gpl-shared-8.1`), fetched and checksum-verified by
+  (`ffmpeg-n9.1-55-g7b14643730-linux64-gpl-shared-9.1`), fetched and checksum-verified by
   `scripts/fetch-ffmpeg.mjs`.
 - The engine ships unmodified inside the AppImage under `resources/ffmpeg`, together with its
   license texts. Corresponding source code is available from <https://ffmpeg.org/download.html>

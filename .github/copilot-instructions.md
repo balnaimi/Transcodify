@@ -2,7 +2,7 @@
 
 Read [`AGENTS.md`](../AGENTS.md) first. In short:
 
-- Transcodify is an Electron 44 + React 19 + TypeScript desktop app with plain CSS in
+- Transcodify is an Electron 45 + React 19 + TypeScript desktop app with plain CSS in
   `src/renderer/src/styles/global.css`.
 - English is the default. Interface copy belongs in `src/renderer/src/locales/en.json` and
   `ar.json`; Arabic lives only in the Arabic resource and should stay in simple Modern Standard

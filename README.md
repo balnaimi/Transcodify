@@ -75,7 +75,7 @@ run the AppImage with `--appimage-extract-and-run`.
 
 ## Development
 
-Requirements: Node.js 22 or later, npm, and network access for the first dependency and engine
+Requirements: Node.js 26 or later, npm, and network access for the first dependency and engine
 downloads.
 
 ```bash
@@ -85,7 +85,7 @@ npm run dev
 ```
 
 In development the app falls back to a system `ffmpeg` when the bundled engine has not been staged.
-A development container is included for Codespaces and VS Code Dev Containers; it installs Node.js 22 and
+A development container is included for Codespaces and VS Code Dev Containers; it installs Node.js 26 and
 runs `npm ci` on creation.
 
 | Command                      | Purpose                                                             |

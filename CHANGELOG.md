@@ -13,6 +13,19 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
+### Changed
+
+- Upgraded the desktop runtime to Electron 45.8.2 with electron-vite 6, Vite 8,
+  @vitejs/plugin-react 6, React 19.3.1, i18next 27, react-i18next 18, jsdom 31,
+  @testing-library/jest-dom 8, and @types/node 26.
+- Moved the bundled engine to FFmpeg 9.1 and re-validated the full conversion matrix against it.
+- Moved development and CI to Node.js 26 LTS, and refreshed the GitHub Actions majors used by all
+  workflows.
+- Renamed the Vitest configuration to `.mts` for the native Vite config loader.
+- Added Vite client types for the renderer so TypeScript 6 resolves the global stylesheet import.
+
 ## [1.0.2] - 2026-12-18
 
 ### Changed

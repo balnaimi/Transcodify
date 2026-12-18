@@ -1,6 +1,6 @@
 # Supported formats
 
-The bundled FFmpeg 8.1.4 build decides what Transcodify can read and write. Input support follows
+The bundled FFmpeg 9.1 build decides what Transcodify can read and write. Input support follows
 FFmpeg, while the interface offers a curated set of 36 checked output targets.
 
 ## Video targets (22)

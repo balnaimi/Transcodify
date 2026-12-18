@@ -34,15 +34,15 @@ import {
 import { basename, join, dirname, resolve } from 'path'
 import { fileURLToPath } from 'url'
 
-// Pinned engine: FFmpeg-Builds, FFmpeg 8.1.4 GPL shared build.
+// Pinned engine: FFmpeg-Builds, FFmpeg 9.1 GPL shared build.
 // GPL gives us libx264/libx265/libsvtav1/libvpx/libopus/xvid and friends, which is
 // what "supports as many formats as possible" requires.
 const PINNED = {
-  version: '8.1.4',
+  version: '9.1',
   release: 'autobuild-2026-12-18-12-47',
-  archive: 'ffmpeg-n8.1.4-43-gfc652537fd-linux64-gpl-shared-8.1.tar.xz',
-  sha256: 'c2445bbcf9cfa156c371aac369468524743695c9335b8b1bb9906e70c1b4bb2f',
-  url: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-18-12-47/ffmpeg-n8.1.4-43-gfc652537fd-linux64-gpl-shared-8.1.tar.xz'
+  archive: 'ffmpeg-n9.1-55-g7b14643730-linux64-gpl-shared-9.1.tar.xz',
+  sha256: 'dc3649ab54d6dd7ef9cabed3077bb5b3ba917de1bd508646e5584b1c02b8ddb0',
+  url: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-18-12-47/ffmpeg-n9.1-55-g7b14643730-linux64-gpl-shared-9.1.tar.xz'
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
