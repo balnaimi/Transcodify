@@ -28,7 +28,7 @@
     "gen:icon": "node scripts/gen-icon.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "package:linux": "electron-vite build && electron-builder --linux AppImage",
+    "package:linux": "electron-vite build && electron-builder --linux AppImage --publish never",
     "prepackage:linux": "node scripts/fetch-ffmpeg.mjs",
     "release": "node scripts/release.mjs",
     "release:major": "node scripts/release.mjs major",

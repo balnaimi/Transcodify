@@ -41,7 +41,8 @@ project follows [Semantic Versioning](https://semver.org/).
   user-data folder are now named Transcodify. Unsigned Forgejo update checks were replaced with the
   GitHub Releases API.
 - The Linux AppImage is published as `Transcodify-<version>.AppImage` with a matching `.sha256`
-  asset. The bundled FFmpeg engine remains pinned and checksum-verified.
+  asset. The bundled FFmpeg engine remains pinned and checksum-verified. electron-builder is told
+  not to publish implicitly, leaving the GitHub Release step in charge of assets.
 - Build instructions, architecture notes, and format reference are written in English. Historical
   Tahweel design rules and repository templates are no longer used.
 
