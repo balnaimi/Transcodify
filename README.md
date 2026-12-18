@@ -42,6 +42,10 @@ into a control panel.
 - **Light edits in the queue.** Trim by seconds, rotate video in 90-degree steps, and normalize
   loudness to about -16 LUFS. Metadata and chapters are preserved when the container supports them;
   chapter markers are dropped when trimming.
+- **HDR and 10-bit color.** HDR10 and HLG sources keep their transfer, primaries, and 10-bit depth
+  in HEVC, AV1, and VP9 outputs; HDR10 static metadata is preserved when present. Other targets and
+  the "Convert to SDR" option tone-map HDR to SDR; 10-bit SDR sources keep their depth when the
+  target supports it. 10-bit encoding uses the software encoder.
 - **Estimate before you start.** Encode a five-second sample with the real plan to estimate output
   size and conversion time, including two-pass target-size jobs.
 - **Hardware acceleration with a safe fallback.** VAAPI, NVENC, AMF, QSV, and VideoToolbox are

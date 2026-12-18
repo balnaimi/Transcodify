@@ -11,6 +11,7 @@ import type {
   QueueSnapshot
 } from '../../../shared/types'
 import { adaptOptions, defaultTargetId, hasVideoStream, jobKind } from '../../../shared/media'
+import { isHdrVideo, videoBitDepth } from '../../../shared/color'
 import { Icon } from '../icons'
 import {
   directoryOf,
@@ -73,7 +74,8 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
     trimStartSec: null,
     trimEndSec: null,
     normalizeAudio: false,
-    rotate: 0
+    rotate: 0,
+    hdrMode: 'auto'
   }))
   const [selected, setSelected] = useState<string[]>([])
   const [filter, setFilter] = useState<QueueFilter>('all')
@@ -468,6 +470,16 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                     const selectable = job.status === 'queued'
                     const targetLabel = target ? target.label : job.options.targetId
                     const hasResolution = hasVideoStream(job.kind)
+                    const colorBadge = (() => {
+                      const video = job.media?.video
+                      if (!video) return null
+                      if (isHdrVideo(video)) {
+                        return video.colorTransfer === 'arib-std-b67'
+                          ? t('convert.badgeHlg')
+                          : t('convert.badgeHdr10')
+                      }
+                      return videoBitDepth(video) > 8 ? t('convert.badgeTenBit') : null
+                    })()
                     const storedEstimate = estimates[job.id]
                     const currentEstimate =
                       storedEstimate?.signature === JSON.stringify(job.options)
@@ -517,6 +529,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                                 {job.media && <span>{formatDuration(job.media.durationSec)}</span>}
                                 {job.media?.video?.codec && <span>{job.media.video.codec}</span>}
                                 {job.media?.audio?.codec && <span>{job.media.audio.codec}</span>}
+                                {colorBadge && <span className="kind-pill">{colorBadge}</span>}
                               </div>
                             </div>
                             <span className={'status-badge status-' + job.status}>

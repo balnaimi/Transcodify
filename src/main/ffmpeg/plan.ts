@@ -8,6 +8,7 @@ import {
   subtitleSupport,
   trimWindow
 } from '../../shared/media'
+import { resolveVideoColor } from '../../shared/color'
 import type {
   AccelKind,
   AudioTracksMode,
@@ -113,6 +114,18 @@ function rotationFilters(rotate: RotateMode | undefined): string[] {
   return []
 }
 
+/**
+ * Software HDR-to-SDR tone mapping plus removal of HDR-only frame side data so an
+ * SDR output does not carry misleading HDR10 or dynamic metadata.
+ */
+const TONE_MAP_FILTER =
+  'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,' +
+  'sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA,' +
+  'sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL,' +
+  'sidedata=mode=delete:type=DYNAMIC_HDR_PLUS,' +
+  'sidedata=mode=delete:type=DOVI_METADATA,' +
+  'sidedata=mode=delete:type=DOVI_RPU_BUFFER'
+
 function videoMap(media: MediaInfo | null): string {
   return media?.video ? `0:${media.video.index}` : '0:v:0?'
 }
@@ -202,9 +215,11 @@ function videoArgs(
   quality: QualityPreset,
   container: string,
   family: OutputTarget['family'],
-  rate: RateControl
+  rate: RateControl,
+  bitDepth: number
 ): string[] {
   const args: string[] = ['-c:v', encoder]
+  const pixelFormat = bitDepth > 8 ? 'yuv420p10le' : null
   const sizeMode = rate.mode === 'size'
   const twoPassEncoders = encoder === 'libx264' || encoder === 'libx265'
   const supportsSize = !['prores_ks', 'dnxhd', 'ffv1', 'gif', 'libwebp_anim', 'apng'].includes(
@@ -273,10 +288,14 @@ function videoArgs(
     // Peak caps keep an incompressible scene from blowing past the size limit.
     args.push('-b:v', `${rate.videoKbps}k`, '-maxrate', `${maxrate}k`, '-bufsize', `${bufsize}k`)
     if (encoder === 'libx264' || encoder === 'libx265') {
-      args.push('-preset', q.preset, '-pix_fmt', 'yuv420p')
+      args.push('-preset', q.preset, '-pix_fmt', pixelFormat ?? 'yuv420p')
     }
-    if (encoder === 'libsvtav1') args.push('-preset', q.svtPreset, '-pix_fmt', 'yuv420p')
-    if (encoder === 'libvpx-vp9') args.push('-row-mt', '1', '-deadline', 'good')
+    if (encoder === 'libsvtav1')
+      args.push('-preset', q.svtPreset, '-pix_fmt', pixelFormat ?? 'yuv420p')
+    if (encoder === 'libvpx-vp9') {
+      args.push('-row-mt', '1', '-deadline', 'good')
+      if (pixelFormat) args.push('-pix_fmt', pixelFormat)
+    }
     args.push(...passArgs())
   } else if (accel === 'cpu') {
     switch (encoder) {
@@ -288,17 +307,25 @@ function videoArgs(
           '-crf',
           String(q.crf),
           '-pix_fmt',
-          quality === 'lossless' ? 'yuv444p' : 'yuv420p'
+          pixelFormat ?? (quality === 'lossless' ? 'yuv444p' : 'yuv420p')
         )
         break
       case 'libsvtav1':
-        args.push('-preset', q.svtPreset, '-crf', String(q.crf), '-pix_fmt', 'yuv420p')
+        args.push(
+          '-preset',
+          q.svtPreset,
+          '-crf',
+          String(q.crf),
+          '-pix_fmt',
+          pixelFormat ?? 'yuv420p'
+        )
         break
       case 'libaom-av1':
         args.push('-crf', String(q.crf), '-b:v', '0', '-cpu-used', '6', '-row-mt', '1')
         break
       case 'libvpx-vp9':
         args.push('-crf', String(q.crf), '-b:v', '0', '-row-mt', '1', '-deadline', 'good')
+        if (pixelFormat) args.push('-pix_fmt', pixelFormat)
         break
       case 'libvpx':
         args.push('-crf', String(q.crf), '-b:v', '2M', '-deadline', 'good')
@@ -387,10 +414,14 @@ export function buildFilters(
   target: OutputTarget,
   options: ConvertOptions,
   accel: AccelKind,
-  alignEven = false
+  alignEven = false,
+  toneMap = false
 ): string[] {
   const height = resolutionHeight(options.resolution)
-  const filters: string[] = rotationFilters(options.rotate)
+  const filters: string[] = [
+    ...(toneMap ? [TONE_MAP_FILTER] : []),
+    ...rotationFilters(options.rotate)
+  ]
 
   if (target.family === 'gif') {
     const width = height ? Math.round((height * 16) / 9) : 480
@@ -462,7 +493,15 @@ export function buildPlan(req: PlanRequest): Plan {
     ...(trim.applied && trim.durationSec !== null ? ['-t', seconds(trim.durationSec)] : [])
   ]
 
-  const acceleratorsDisabled = options.hardware === 'cpu' || target.lossless
+  const videoColor = resolveVideoColor(media?.video, target, options.hdrMode)
+  const colorActive =
+    target.group === 'video' &&
+    !options.remux &&
+    (videoColor.sourceHdr || videoColor.sourceBitDepth > 8)
+  const highBitDepth = colorActive && videoColor.outputBitDepth > 8
+  const toneMap = colorActive && videoColor.toneMap
+  const colorCpu = highBitDepth && options.hardware !== 'cpu' && !target.lossless
+  const acceleratorsDisabled = options.hardware === 'cpu' || target.lossless || highBitDepth
   const picked = acceleratorsDisabled ? null : pickAccelerator(engine, target.family)
   const accel: AccelKind = picked ? picked.kind : 'cpu'
   const videoEncoder = target.videoEncoder ? (picked ? picked.encoder : target.videoEncoder) : null
@@ -470,6 +509,11 @@ export function buildPlan(req: PlanRequest): Plan {
 
   if (picked) notes.push(`hardware: ${picked.kind} (${picked.encoder})`)
   else if (!acceleratorsDisabled && target.family) notes.push('hardware: not available, using CPU')
+  if (colorCpu) notes.push('color: 10-bit output uses the CPU encoder')
+  if (toneMap) notes.push('color: HDR tone-mapped to SDR')
+  else if (colorActive && videoColor.preserveHdr) notes.push('color: HDR kept at 10-bit')
+  else if (highBitDepth) notes.push('color: 10-bit depth kept')
+  else if (colorActive) notes.push('color: 10-bit source limited to 8-bit')
 
   const isAudioOnly = target.group === 'audio'
   const logFile = `${req.outputPath}.passlog`
@@ -568,7 +612,8 @@ export function buildPlan(req: PlanRequest): Plan {
     target,
     options.remux ? { ...options, rotate: 0 } : options,
     accel,
-    oddSized
+    oddSized,
+    toneMap
   )
 
   /** Video side of the command for one pass (2 = final pass). */
@@ -582,10 +627,16 @@ export function buildPlan(req: PlanRequest): Plan {
     section.push(...globalAccelArgs(accel, engine))
     if (videoEncoder && (!media || media.video)) {
       section.push(
-        ...videoArgs(videoEncoder, accel, q, options.quality, target.container, target.family, {
-          ...rate,
-          pass
-        })
+        ...videoArgs(
+          videoEncoder,
+          accel,
+          q,
+          options.quality,
+          target.container,
+          target.family,
+          { ...rate, pass },
+          videoColor.outputBitDepth
+        )
       )
     }
     if (filters.length > 0) section.push('-vf', filters.join(','))
@@ -626,6 +677,36 @@ export function buildPlan(req: PlanRequest): Plan {
   // timeline makes chapter timestamps misleading, so only then are they dropped.
   if (trim.applied) tail.push('-map_chapters', '-1')
 
+  const colorSection: string[] = []
+  if (colorActive) {
+    const source = media?.video
+    const tag = (value: string | undefined): string | null => {
+      const cleaned = (value ?? '').trim()
+      return cleaned && cleaned !== 'unknown' ? cleaned : null
+    }
+    if (toneMap) {
+      colorSection.push(
+        '-color_primaries',
+        'bt709',
+        '-color_trc',
+        'bt709',
+        '-colorspace',
+        'bt709',
+        '-color_range',
+        'tv'
+      )
+    } else {
+      const primaries = tag(source?.colorPrimaries)
+      const transfer = tag(source?.colorTransfer)
+      const space = tag(source?.colorSpace)
+      const range = tag(source?.colorRange)
+      if (primaries) colorSection.push('-color_primaries', primaries)
+      if (transfer) colorSection.push('-color_trc', transfer)
+      if (space) colorSection.push('-colorspace', space)
+      if (range) colorSection.push('-color_range', range)
+    }
+  }
+
   if (FASTSTART_CONTAINERS.has(target.container)) tail.push('-movflags', '+faststart')
   if (target.family === 'gif') tail.push('-loop', '0')
 
@@ -635,6 +716,7 @@ export function buildPlan(req: PlanRequest): Plan {
     ...head,
     ...bodyArgs,
     ...videoSection,
+    ...colorSection,
     ...audioSection,
     ...subtitleSection,
     ...tail,

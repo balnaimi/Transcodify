@@ -13,6 +13,31 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-19
+
+### Added
+
+- HDR and 10-bit color for HEVC, AV1, and VP9 targets. HDR10 and HLG sources keep their 10-bit
+  depth and color metadata; HDR10 static metadata is preserved when present. Automatic mode
+  preserves compatible color; the new HDR / 10-bit control can convert HDR to SDR and limit output
+  to 8-bit.
+- HDR-to-SDR tone mapping for 8-bit targets, including HDR sources converted to H.264, MPEG-4,
+  image, and other SDR-only outputs.
+- Source HDR10, HLG, and 10-bit badges in the queue, plus target-aware hints when a format cannot
+  carry HDR/10-bit color.
+- The probe now records color primaries, transfer, matrix, range, and bit depth for video streams.
+
+### Changed
+
+- 10-bit output uses the software encoder so HDR filters and high-bit-depth encoding stay
+  predictable; the HDR hints and plan notes mention the CPU fallback.
+- HDR sources targeting formats without 10-bit support are tone-mapped instead of being converted to
+  8-bit without tone mapping.
+- Queue options without `hdrMode` default to `auto`; 10-bit SDR sources keep their depth when the
+  target supports it.
+- Tone-mapped SDR output drops stale HDR10 and dynamic HDR frame metadata, so players do not
+  treat the converted stream as HDR.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added

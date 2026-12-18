@@ -27,7 +27,8 @@ const OPTIONS: ConvertOptions = {
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
-  rotate: 0
+  rotate: 0,
+  hdrMode: 'auto'
 }
 
 function job(overrides: Partial<JobInfo> = {}): JobInfo {
@@ -108,13 +109,14 @@ describe('queue persistence', () => {
   it('round-trips specific track indexes and the paused state', () => {
     saveQueue([
       job({
-        options: { ...OPTIONS, audioTracks: 2, subtitleTracks: 3 },
+        options: { ...OPTIONS, audioTracks: 2, subtitleTracks: 3, hdrMode: 'sdr' },
         status: 'paused'
       })
     ])
     const loaded = loadQueue()[0]
     expect(loaded.options.audioTracks).toBe(2)
     expect(loaded.options.subtitleTracks).toBe(3)
+    expect(loaded.options.hdrMode).toBe('sdr')
     expect(loaded.status).toBe('paused')
   })
 
@@ -184,6 +186,7 @@ describe('queue persistence', () => {
     expect(options.trimEndSec).toBeNull()
     expect(options.normalizeAudio).toBe(false)
     expect(options.rotate).toBe(0)
+    expect(options.hdrMode).toBe('auto')
   })
 
   it('keeps the list bounded', () => {

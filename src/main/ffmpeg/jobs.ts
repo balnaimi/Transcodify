@@ -211,6 +211,7 @@ function compatibleOptions(
   if (!hasVideoStream(kind)) {
     options.subtitleTracks = 'none'
     options.rotate = 0
+    options.hdrMode = 'auto'
   }
   return options
 }

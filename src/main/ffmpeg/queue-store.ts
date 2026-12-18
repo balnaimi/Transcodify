@@ -119,7 +119,8 @@ function asJob(value: unknown): PersistedJob | null {
       rotate:
         input.options.rotate === 90 || input.options.rotate === 180 || input.options.rotate === 270
           ? input.options.rotate
-          : 0
+          : 0,
+      hdrMode: input.options.hdrMode === 'sdr' ? 'sdr' : 'auto'
     },
     remuxPossible: input.remuxPossible === true,
     status: (input.status ?? 'queued') as JobStatus,

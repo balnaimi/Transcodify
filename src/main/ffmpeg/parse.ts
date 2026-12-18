@@ -1,4 +1,5 @@
 import type { MediaInfo, MediaStreamInfo } from '../../shared/types'
+import { pixelFormatBitDepth } from '../../shared/color'
 
 // Pure parsing helpers for ffmpeg/ffprobe output. No Electron imports here so the
 // logic stays unit-testable.
@@ -141,6 +142,11 @@ interface RawProbeStream {
   r_frame_rate?: string
   avg_frame_rate?: string
   pix_fmt?: string
+  bits_per_raw_sample?: string
+  color_range?: string
+  color_space?: string
+  color_transfer?: string
+  color_primaries?: string
   sample_rate?: string
   channels?: number
   channel_layout?: string
@@ -193,6 +199,14 @@ export function toStreamInfo(raw: RawProbeStream): MediaStreamInfo {
     height: raw.height ?? null,
     fps: parseRational(raw.avg_frame_rate) ?? parseRational(raw.r_frame_rate),
     pixelFormat: raw.pix_fmt ?? '',
+    bitDepth:
+      raw.codec_type === 'video'
+        ? (toInt(raw.bits_per_raw_sample) ?? pixelFormatBitDepth(raw.pix_fmt ?? ''))
+        : null,
+    colorRange: raw.color_range ?? '',
+    colorSpace: raw.color_space ?? '',
+    colorTransfer: raw.color_transfer ?? '',
+    colorPrimaries: raw.color_primaries ?? '',
     sampleRate: toInt(raw.sample_rate),
     channels: raw.channels ?? null,
     channelLayout: raw.channel_layout ?? '',

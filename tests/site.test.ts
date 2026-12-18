@@ -64,6 +64,7 @@ describe('GitHub Pages site', () => {
     expect(html).toContain('https://github.com/balnaimi/Transcodify/releases')
     expect(html).toContain('data-download')
     expect(html).toContain('assets/screenshots/app-convert.png')
+    expect(html).toContain('assets/screenshots/app-hdr.png')
   })
 
   it('avoids inline scripts and remote script dependencies', () => {

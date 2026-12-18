@@ -31,7 +31,8 @@ const options: ConvertOptions = {
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
-  rotate: 0
+  rotate: 0,
+  hdrMode: 'auto'
 }
 
 describe.skipIf(!engineAvailable)('bundled engine integration', () => {
@@ -208,6 +209,161 @@ describe.skipIf(!engineAvailable)('bundled engine integration', () => {
     expect(converted.audio).not.toBeNull()
     expect(converted.coverArt?.attachedPic).toBe(true)
   }, 120000)
+
+  it('preserves HDR10 at 10-bit and tone-maps to SDR for 8-bit targets', async () => {
+    mkdirSync(TMP, { recursive: true })
+    const input = join(TMP, 'hdr-source.mp4')
+    const created = spawnSync(
+      FFMPEG,
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x240:rate=25:duration=2',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=2',
+        '-vf',
+        'format=yuv420p10le',
+        '-c:v',
+        'libx265',
+        '-preset',
+        'ultrafast',
+        '-x265-params',
+        'log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400',
+        '-color_primaries',
+        'bt2020',
+        '-color_trc',
+        'smpte2084',
+        '-colorspace',
+        'bt2020nc',
+        '-color_range',
+        'tv',
+        '-c:a',
+        'aac',
+        '-shortest',
+        '-y',
+        input
+      ],
+      { encoding: 'utf8' }
+    )
+    expect(created.status).toBe(0)
+
+    const caps = await readCapabilities(FFMPEG)
+    const engine = {
+      available: true,
+      source: 'bundled' as const,
+      ffmpegPath: FFMPEG,
+      ffprobePath: FFPROBE,
+      version: caps.version,
+      videoEncoders: caps.videoEncoders,
+      audioEncoders: caps.audioEncoders,
+      muxers: caps.muxers,
+      hardware: { vaapiDevice: null, hwaccels: caps.hwaccels, accelerators: [], detectedAt: 0 },
+      error: null
+    }
+    const media = await probeFile(FFPROBE, input)
+    expect(media.video?.pixelFormat).toBe('yuv420p10le')
+    expect(media.video?.colorTransfer).toBe('smpte2084')
+    expect(media.video?.colorPrimaries).toBe('bt2020')
+
+    const hdrTarget = findTarget(engine, 'mp4-h265')!
+    const hdrOutput = join(TMP, 'hdr-preserved.mp4')
+    const hdrPlan = buildPlan({
+      inputPath: input,
+      outputPath: hdrOutput,
+      media,
+      target: hdrTarget,
+      options: {
+        ...options,
+        targetId: 'mp4-h265',
+        resolution: 'source',
+        hdrMode: 'auto',
+        rotate: 90
+      },
+      engine
+    })
+    const hdrResult = spawnSync(FFMPEG, hdrPlan.args, { encoding: 'utf8' })
+    expect(hdrResult.status).toBe(0)
+    const preserved = await probeFile(FFPROBE, hdrOutput)
+    expect(preserved.video?.pixelFormat).toBe('yuv420p10le')
+    expect(preserved.video?.colorTransfer).toBe('smpte2084')
+    expect(preserved.video?.colorPrimaries).toBe('bt2020')
+    expect(preserved.video?.width).toBe(240)
+    expect(preserved.video?.height).toBe(320)
+    const sideFrames = spawnSync(
+      FFPROBE,
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-read_intervals',
+        '%+#1',
+        '-show_frames',
+        '-of',
+        'json',
+        hdrOutput
+      ],
+      { encoding: 'utf8' }
+    )
+    expect(sideFrames.status).toBe(0)
+    const sideData = JSON.parse(sideFrames.stdout).frames[0].side_data_list as Array<{
+      side_data_type?: string
+    }>
+    expect(sideData.some((entry) => entry.side_data_type === 'Mastering display metadata')).toBe(
+      true
+    )
+
+    const sdrTarget = findTarget(engine, 'mp4-h264')!
+    const sdrOutput = join(TMP, 'hdr-tonemapped.mp4')
+    const sdrPlan = buildPlan({
+      inputPath: input,
+      outputPath: sdrOutput,
+      media,
+      target: sdrTarget,
+      options: {
+        ...options,
+        targetId: 'mp4-h264',
+        resolution: 'source',
+        hdrMode: 'auto'
+      },
+      engine
+    })
+    const sdrResult = spawnSync(FFMPEG, sdrPlan.args, { encoding: 'utf8' })
+    expect(sdrResult.status).toBe(0)
+    const tonemapped = await probeFile(FFPROBE, sdrOutput)
+    expect(tonemapped.video?.pixelFormat).toBe('yuv420p')
+    expect(tonemapped.video?.colorTransfer).toBe('bt709')
+    expect(tonemapped.video?.colorPrimaries).toBe('bt709')
+    const sdrFrames = spawnSync(
+      FFPROBE,
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-read_intervals',
+        '%+#1',
+        '-show_frames',
+        '-of',
+        'json',
+        sdrOutput
+      ],
+      { encoding: 'utf8' }
+    )
+    expect(sdrFrames.status).toBe(0)
+    const sdrSideData = JSON.parse(sdrFrames.stdout).frames[0].side_data_list as Array<{
+      side_data_type?: string
+    }>
+    expect(sdrSideData.some((entry) => entry.side_data_type === 'Mastering display metadata')).toBe(
+      false
+    )
+  }, 180000)
 
   it('estimates a two-pass target-size job with a scaled sample', async () => {
     mkdirSync(TMP, { recursive: true })

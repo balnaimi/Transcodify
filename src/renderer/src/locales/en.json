@@ -107,7 +107,7 @@
     "queueCount": "{{count}} files",
     "filterEmpty": "No files in this view.",
     "selectedCount": "{{count}} selected",
-    "remuxTracksHint": "Remux uses only the first audio track and skips subtitles, rotation, and loudness normalization.",
+    "remuxTracksHint": "Remux uses only the first audio track, copies HDR/10-bit color as-is, and skips subtitles, rotation, and loudness normalization.",
     "tracksTitle": "Tracks and editing",
     "audioTracks": "Audio tracks",
     "audioFirst": "First track",
@@ -136,7 +136,16 @@
     "trackUnavailable": "Unavailable track",
     "subtitlesAll": "All subtitles",
     "pauseJob": "Pause job",
-    "resumeJob": "Resume job"
+    "resumeJob": "Resume job",
+    "colorMode": "HDR / 10-bit",
+    "colorAuto": "Keep when supported",
+    "colorSdr": "Convert to SDR",
+    "colorHint": "HEVC, AV1, and VP9 outputs can keep HDR and 10-bit color. 10-bit output uses the CPU encoder; Convert to SDR tone-maps HDR and limits output to 8-bit.",
+    "colorRemuxHint": "Remux copies the source color as-is; tone mapping only applies when re-encoding.",
+    "colorTargetNotice": "This target can't keep HDR or 10-bit color; re-encoding will convert the video to SDR 8-bit.",
+    "badgeHdr10": "HDR10",
+    "badgeHlg": "HLG",
+    "badgeTenBit": "10-bit"
   },
   "player": {
     "open": "Preview and compare",

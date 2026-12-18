@@ -28,6 +28,9 @@ export type AudioTracksMode = 'first' | 'all' | number
 /** Which subtitle streams are written to the output: none, all, or one stream index. */
 export type SubtitleTracksMode = 'none' | 'all' | number
 
+/** Keep high-dynamic-range/high-bit-depth color when the target supports it, or force SDR. */
+export type HdrMode = 'auto' | 'sdr'
+
 /** Clockwise rotation applied after the source's own orientation metadata. */
 export type RotateMode = 0 | 90 | 180 | 270
 
@@ -148,6 +151,12 @@ export interface MediaStreamInfo {
   isDefault: boolean
   /** Cover art / thumbnail still, not real video (ffmpeg `attached_pic`). */
   attachedPic: boolean
+  /** Bits per color component when known (8, 10, 12, 16). */
+  bitDepth?: number | null
+  colorRange?: string
+  colorSpace?: string
+  colorTransfer?: string
+  colorPrimaries?: string
 }
 
 export interface MediaInfo {
@@ -192,6 +201,8 @@ export interface ConvertOptions {
   normalizeAudio: boolean
   /** Additional clockwise rotation for video targets. */
   rotate: RotateMode
+  /** HDR/10-bit handling for video targets. */
+  hdrMode: HdrMode
 }
 
 /** Set when the current target can copy the source streams as-is. */

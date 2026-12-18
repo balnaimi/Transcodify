@@ -104,7 +104,10 @@ export function normalizeConvertOptions(
     trimEndSec: finiteNonNegative(options.trimEndSec),
     normalizeAudio: options.normalizeAudio === true,
     rotate:
-      options.rotate === 90 || options.rotate === 180 || options.rotate === 270 ? options.rotate : 0
+      options.rotate === 90 || options.rotate === 180 || options.rotate === 270
+        ? options.rotate
+        : 0,
+    hdrMode: options.hdrMode === 'sdr' ? 'sdr' : 'auto'
   }
   delete (next as ConvertOptions & { keepSubtitles?: unknown }).keepSubtitles
 
@@ -206,6 +209,7 @@ export function adaptOptions(
   if (!hasVideoStream(kind)) {
     normalized.subtitleTracks = 'none'
     normalized.rotate = 0
+    normalized.hdrMode = 'auto'
   }
   return normalized
 }

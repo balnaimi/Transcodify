@@ -25,8 +25,8 @@ Main process
   `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`.
 - **Renderer** (`src/renderer/`): interface, localization, drag and drop, queue presentation, and
   the built-in comparison player. It never spawns processes or touches the filesystem directly.
-- **Shared** (`src/shared/`): types, pure media helpers, presets, and small utilities used by both
-  sides.
+- **Shared** (`src/shared/`): types, pure media and color helpers, presets, and small utilities used
+  by both sides.
 
 ## Conversion pipeline
 
@@ -36,9 +36,11 @@ Main process
 2. **Plan.** `src/main/ffmpeg/plan.ts` turns a target, quality, resolution, framing, hardware mode,
    optional target size, specific track selection, and trim/rotation/loudness edits into an explicit
    FFmpeg argument vector. Shared helpers decide which audio and subtitle tracks the target can
-   carry. A preflight estimate can encode a five-second sample with the same plan and scale its
-   measured size and wall-clock time to the effective duration. FFmpeg command lines are displayed
-   and copyable so every output is reproducible.
+   carry. HDR10/HLG and 10-bit sources are kept for HEVC, AV1, and VP9 targets or tone-mapped to
+   SDR for targets that cannot carry them; 10-bit output uses the CPU encoder. A preflight estimate
+   can encode a five-second sample with the same plan and scale its measured size and wall-clock
+   time to the effective duration. FFmpeg command lines are displayed and copyable so every output
+   is reproducible.
 3. **Queue.** Jobs remain explicit until the user starts them. Progress is parsed from FFmpeg's
    `-progress` stream. Jobs can be paused and resumed individually, cancelled, retried, removed,
    and restored after a restart (paused jobs return as interrupted). The app keeps the machine

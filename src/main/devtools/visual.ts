@@ -107,6 +107,7 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
         trimEndSec: null,
         normalizeAudio: false,
         rotate: 0,
+        hdrMode: 'auto',
         ...patch
       } as never,
       jobKind(media),
@@ -117,6 +118,7 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
   const queueFiles = ['visual-a.mp4', 'visual-b.mp4', 'visual-c.mp3'].map((name) =>
     path.join(fixtures, name)
   )
+  const hdrFile = path.join(fixtures, 'visual-hdr.mp4')
 
   const waitFor = async (predicate: () => boolean, timeoutMs = 30000): Promise<void> => {
     const startedAt = Date.now()
@@ -201,6 +203,20 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
         await click(
           win,
           `Array.from(document.querySelectorAll('.job-card')).find((card) => card.textContent.includes('visual-c')).querySelector('[data-action="preview"]').click(); true`
+        )
+      }
+    },
+    {
+      name: 'convert-hdr',
+      prepare: async () => {
+        await click(win, `document.querySelector('.modal-backdrop')?.click(); true`)
+        await addJobs({
+          items: [{ path: hdrFile, options: await optionFor(hdrFile, { targetId: 'mp4-h265' }) }]
+        })
+        await waitForDom(win, `document.getElementById('color-mode-select') !== null`)
+        await click(
+          win,
+          `document.getElementById('color-mode-select').scrollIntoView({ block: 'center' }); true`
         )
       }
     }

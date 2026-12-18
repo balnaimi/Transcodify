@@ -90,7 +90,8 @@ const OPTIONS: ConvertOptions = {
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
-  rotate: 0
+  rotate: 0,
+  hdrMode: 'auto'
 }
 
 function target(id: string, eng = engine()): OutputTarget {

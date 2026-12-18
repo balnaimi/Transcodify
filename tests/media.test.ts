@@ -121,7 +121,8 @@ const BASE: ConvertOptions = {
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
-  rotate: 0
+  rotate: 0,
+  hdrMode: 'auto'
 }
 
 describe('jobKind', () => {
@@ -322,6 +323,19 @@ describe('track and subtitle compatibility', () => {
     const legacy = normalizeConvertOptions(legacyInput, containerTarget('matroska'))
     expect(legacy.subtitleTracks).toBe('all')
     expect('keepSubtitles' in legacy).toBe(false)
+  })
+
+  it('normalizes HDR handling and resets it when the file has no video', () => {
+    expect(
+      normalizeConvertOptions({ ...BASE, hdrMode: 'sdr' }, target('mp4-h264', 'video')).hdrMode
+    ).toBe('sdr')
+    expect(
+      normalizeConvertOptions(
+        { ...BASE, hdrMode: 'invalid' as unknown as ConvertOptions['hdrMode'] },
+        target('mp4-h264', 'video')
+      ).hdrMode
+    ).toBe('auto')
+    expect(adaptOptions({ ...BASE, hdrMode: 'sdr' }, 'audio', TARGETS).hdrMode).toBe('auto')
   })
 
   it('computes trim windows and rejects empty ranges', () => {

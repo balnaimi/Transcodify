@@ -278,7 +278,8 @@
                 <h3 data-i18n="features.formatsTitle">The full FFmpeg toolbox</h3>
                 <p data-i18n="features.formatsBody">
                   MP4, MKV, WebM, MOV, AVI, MP3, FLAC, Opus and more: 36 checked output targets.
-                  Remux without re-encoding, crop to vertical, or extract only the audio.
+                  Keep HDR10 and HLG at 10-bit in HEVC, AV1, and VP9 outputs or tone-map to SDR;
+                  remux, crop to vertical, or extract only the audio.
                 </p>
               </div>
               <ul class="format-chips" aria-hidden="true">
@@ -290,6 +291,7 @@
                 <li>FLAC</li>
                 <li>Opus</li>
                 <li>AV1</li>
+                <li>HDR10</li>
               </ul>
             </article>
 
@@ -511,18 +513,18 @@
           <div class="shots-grid">
             <figure class="shot">
               <img
-                src="assets/screenshots/app-convert.png"
-                alt="Conversion queue with a preflight size and time estimate"
+                src="assets/screenshots/app-hdr.png"
+                alt="Conversion queue showing an HDR10 source badge and HDR / 10-bit handling"
                 data-i18n-alt="screenshots.convertAlt"
                 width="1200"
                 height="780"
                 loading="lazy"
               />
               <figcaption>
-                <strong data-i18n="screenshots.convertTitle">Estimate before you start</strong>
+                <strong data-i18n="screenshots.convertTitle">HDR with no guesswork</strong>
                 <span data-i18n="screenshots.convertBody"
-                  >Every file shows its target and status, with an approximate size and time from a
-                  short sample.</span
+                  >HDR10 and HLG sources keep 10-bit color in HEVC, AV1, and VP9 outputs, or
+                  tone-map to SDR when a target cannot carry them.</span
                 >
               </figcaption>
             </figure>

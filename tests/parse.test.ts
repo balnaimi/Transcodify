@@ -49,6 +49,10 @@ const PROBE_JSON = JSON.stringify({
       height: 1080,
       avg_frame_rate: '30000/1001',
       pix_fmt: 'yuv420p',
+      color_range: 'tv',
+      color_space: 'bt709',
+      color_transfer: 'bt709',
+      color_primaries: 'bt709',
       disposition: { default: 1 }
     },
     {
@@ -167,9 +171,30 @@ describe('toMediaInfo', () => {
     expect(info.formatName).toBe('matroska,webm')
     expect(info.video?.codec).toBe('h264')
     expect(info.video?.fps).toBeCloseTo(29.97, 1)
+    expect(info.video?.bitDepth).toBe(8)
+    expect(info.video?.colorTransfer).toBe('bt709')
+    expect(info.video?.colorPrimaries).toBe('bt709')
     expect(info.audio?.language).toBe('ara')
     expect(info.audio?.bitRate).toBe(128000)
     expect(info.subtitleCount).toBe(1)
+  })
+
+  it('reads 10-bit/HDR color metadata and derives depth from the pixel format', () => {
+    const hdr = JSON.parse(PROBE_JSON) as { streams: Array<Record<string, unknown>> }
+    Object.assign(hdr.streams[0], {
+      pix_fmt: 'yuv420p10le',
+      color_range: 'tv',
+      color_space: 'bt2020nc',
+      color_transfer: 'smpte2084',
+      color_primaries: 'bt2020'
+    })
+    const info = toMediaInfo(JSON.stringify(hdr), '/media/hdr.mkv', 1)
+    expect(info.video?.bitDepth).toBe(10)
+    expect(info.video?.pixelFormat).toBe('yuv420p10le')
+    expect(info.video?.colorRange).toBe('tv')
+    expect(info.video?.colorSpace).toBe('bt2020nc')
+    expect(info.video?.colorTransfer).toBe('smpte2084')
+    expect(info.video?.colorPrimaries).toBe('bt2020')
   })
 
   it('throws on unusable payloads', () => {

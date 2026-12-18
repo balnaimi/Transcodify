@@ -26,8 +26,8 @@ function target(
     label,
     container,
     extension: container === 'matroska' ? 'mkv' : container,
-    videoEncoder: group === 'audio' ? null : 'libx264',
-    family: group === 'audio' ? null : 'h264',
+    videoEncoder: group === 'audio' ? null : id === 'mkv-h265' ? 'libx265' : 'libx264',
+    family: group === 'audio' ? null : id === 'mkv-h265' ? 'hevc' : 'h264',
     audioEncoder: group === 'audio' ? 'libmp3lame' : 'aac',
     lossless: false,
     available: true
@@ -55,7 +55,8 @@ const OPTIONS: ConvertOptions = {
   trimStartSec: null,
   trimEndSec: null,
   normalizeAudio: false,
-  rotate: 0
+  rotate: 0,
+  hdrMode: 'auto'
 }
 
 function stream(
@@ -107,6 +108,23 @@ const VIDEO_MEDIA: MediaInfo = (() => {
     coverArt: null,
     subtitleCount: 2,
     error: null
+  }
+})()
+
+const HDR_MEDIA: MediaInfo = (() => {
+  const video: MediaStreamInfo = {
+    ...VIDEO_MEDIA.video!,
+    pixelFormat: 'yuv420p10le',
+    bitDepth: 10,
+    colorRange: 'tv',
+    colorSpace: 'bt2020nc',
+    colorTransfer: 'smpte2084',
+    colorPrimaries: 'bt2020'
+  }
+  return {
+    ...VIDEO_MEDIA,
+    video,
+    streams: VIDEO_MEDIA.streams.map((stream) => (stream.index === video.index ? video : stream))
   }
 })()
 
@@ -253,6 +271,53 @@ describe('JobOptionsPanel', () => {
     const labels = Array.from(audio.options).map((option) => option.textContent)
     expect(labels).toContain('Track 2 · Arabic · aac')
     expect(labels).not.toContain('All tracks')
+  })
+
+  it('offers HDR handling only for targets that can keep high-bit-depth color', () => {
+    const first = renderPanel(['video'], { targetId: 'mkv-h265' }, HDR_MEDIA)
+    const select = screen.getByLabelText(/HDR/) as HTMLSelectElement
+    expect(select).toBeTruthy()
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      'Keep when supported',
+      'Convert to SDR'
+    ])
+
+    first.unmount()
+
+    const second = renderPanel(['video'], { targetId: 'mp4-h264' }, HDR_MEDIA)
+    expect(screen.queryByLabelText(/HDR/)).toBeNull()
+    expect(screen.getByText(/can't keep HDR/)).toBeTruthy()
+    second.unmount()
+
+    renderPanel(['video'], { targetId: 'mkv-h265' }, VIDEO_MEDIA)
+    expect(screen.queryByLabelText(/HDR/)).toBeNull()
+  })
+
+  it('lets batch/default settings pick HDR handling before files are known', () => {
+    renderPanel(['video'], { targetId: 'mkv-h265' }, null)
+    expect(screen.getByLabelText(/HDR/)).toBeTruthy()
+  })
+
+  it('applies an HDR selection on its own and disables it while remuxing', () => {
+    const onChange = vi.fn()
+    const first = renderPanel(['video'], { targetId: 'mkv-h265' }, HDR_MEDIA, onChange)
+    fireEvent.change(screen.getByLabelText(/HDR/), { target: { value: 'sdr' } })
+    expect(onChange).toHaveBeenLastCalledWith({ hdrMode: 'sdr' })
+    first.unmount()
+
+    render(
+      <JobOptionsPanel
+        targets={TARGETS}
+        options={{ ...OPTIONS, targetId: 'mkv-h265', remux: true }}
+        kinds={['video']}
+        scope="queue"
+        count={1}
+        media={HDR_MEDIA}
+        onChange={() => undefined}
+        onClearSelection={() => undefined}
+      />
+    )
+    expect((screen.getByLabelText(/HDR/) as HTMLSelectElement).disabled).toBe(true)
   })
 
   it('offers everything when there is nothing to constrain', () => {

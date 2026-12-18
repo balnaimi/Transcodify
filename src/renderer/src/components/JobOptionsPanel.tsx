@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type {
   AspectMode,
   ConvertOptions,
+  HdrMode,
   JobKind,
   MediaInfo,
   MediaStreamInfo,
@@ -19,6 +20,7 @@ import {
   supportsMultipleAudioTracks,
   targetsForKinds
 } from '../../../shared/media'
+import { isHdrVideo, supportsHighBitDepth, videoBitDepth } from '../../../shared/color'
 import { applyPreset, matchPreset, presetsForKind } from '../../../shared/presets'
 import { Icon } from '../icons'
 import { resolutionKey } from '../lib'
@@ -96,6 +98,15 @@ export default function JobOptionsPanel({
   const audioStreams = media ? media.streams.filter((stream) => stream.type === 'audio') : []
   const subtitleStreams = media ? media.streams.filter((stream) => stream.type === 'subtitle') : []
   const subtitleMode = current ? subtitleSupport(current) : 'none'
+  const sourceVideo = media?.video ?? null
+  const sourceColorActive = sourceVideo
+    ? isHdrVideo(sourceVideo) || videoBitDepth(sourceVideo) > 8
+    : false
+  const targetTenBit = !!current && supportsHighBitDepth(current)
+  const showColorField =
+    !!current && current.group === 'video' && targetTenBit && (!media || sourceColorActive)
+  const showColorNotice =
+    !!current && current.group === 'video' && sourceColorActive && !targetTenBit
   const trimActive = (options.trimStartSec ?? 0) > 0 || options.trimEndSec != null
   const canSelectSubtitles =
     !!current && hasAnyVideo && !options.remux && !trimActive && subtitleMode !== 'none'
@@ -489,6 +500,33 @@ export default function JobOptionsPanel({
               <option value="270">{t('convert.rotate270')}</option>
             </select>
             <div className="hint">{t('convert.rotateHint')}</div>
+          </div>
+        )}
+
+        {showColorField && (
+          <div className="field">
+            <label htmlFor="color-mode-select">{t('convert.colorMode')}</label>
+            <select
+              id="color-mode-select"
+              value={options.hdrMode}
+              disabled={options.remux}
+              onChange={(event) =>
+                emit({ hdrMode: (event.target.value === 'sdr' ? 'sdr' : 'auto') as HdrMode })
+              }
+            >
+              <option value="auto">{t('convert.colorAuto')}</option>
+              <option value="sdr">{t('convert.colorSdr')}</option>
+            </select>
+            <div className="hint">
+              {options.remux ? t('convert.colorRemuxHint') : t('convert.colorHint')}
+            </div>
+          </div>
+        )}
+
+        {showColorNotice && (
+          <div className="notice info compact">
+            <Icon name="info" size={16} />
+            <span>{t('convert.colorTargetNotice')}</span>
           </div>
         )}
 

@@ -147,6 +147,7 @@ function options(overrides: Partial<ConvertOptions> = {}): ConvertOptions {
     trimEndSec: null,
     normalizeAudio: false,
     rotate: 0,
+    hdrMode: 'auto',
     ...overrides
   }
 }
@@ -525,6 +526,126 @@ describe('rotation filters', () => {
     expect(rotated).toContain('-vf transpose=clock')
     const remux = planFor(engine(), 'mp4-h264', { rotate: 90, remux: true }).args.join(' ')
     expect(remux).not.toContain('transpose')
+  })
+})
+
+describe('HDR and 10-bit color', () => {
+  function coloredMedia(videoColor: Partial<MediaStreamInfo> = {}): MediaInfo {
+    const base = media()
+    const video = {
+      ...base.video!,
+      pixelFormat: 'yuv420p10le',
+      bitDepth: 10,
+      colorRange: 'tv',
+      colorSpace: 'bt2020nc',
+      colorTransfer: 'smpte2084',
+      colorPrimaries: 'bt2020',
+      ...videoColor
+    }
+    base.video = video
+    base.streams = [video, ...base.streams.filter((stream) => stream.type !== 'video')]
+    return base
+  }
+
+  function sdrTenBitMedia(): MediaInfo {
+    return coloredMedia({
+      pixelFormat: 'yuv420p10le',
+      bitDepth: 10,
+      colorSpace: 'bt709',
+      colorTransfer: 'bt709',
+      colorPrimaries: 'bt709'
+    })
+  }
+
+  function hardwareEngine(): EngineInfo {
+    return engine({
+      hardware: {
+        vaapiDevice: null,
+        hwaccels: ['nvenc'],
+        accelerators: [
+          {
+            kind: 'nvenc',
+            encoder: 'hevc_nvenc',
+            family: 'hevc',
+            works: true,
+            detail: 'ok'
+          }
+        ],
+        detectedAt: 1
+      }
+    })
+  }
+
+  it('keeps HDR10 at 10-bit for HEVC/AV1/VP9 and bypasses hardware', () => {
+    const hdr = coloredMedia()
+    const hevc = planFor(hardwareEngine(), 'mp4-h265', { hardware: 'auto' }, hdr)
+    expect(hevc.accel).toBe('cpu')
+    expect(hevc.videoEncoder).toBe('libx265')
+    const hevcText = hevc.args.join(' ')
+    expect(hevcText).toContain('-pix_fmt yuv420p10le')
+    expect(hevcText).toContain('-color_primaries bt2020')
+    expect(hevcText).toContain('-color_trc smpte2084')
+    expect(hevcText).toContain('-colorspace bt2020nc')
+    expect(hevcText).not.toContain('zscale')
+    expect(hevcText).not.toContain('tonemap')
+    expect(hevc.notes.join(' ')).toContain('HDR kept at 10-bit')
+
+    expect(planFor(engine(), 'mp4-av1', {}, hdr).args.join(' ')).toContain('-pix_fmt yuv420p10le')
+    expect(planFor(engine(), 'webm-vp9', {}, hdr).args.join(' ')).toContain('-pix_fmt yuv420p10le')
+  })
+
+  it('tone-maps HDR when the target cannot keep it or SDR is requested', () => {
+    const hdr = coloredMedia()
+    const h264 = planFor(engine(), 'mp4-h264', {}, hdr)
+    const h264Text = h264.args.join(' ')
+    expect(h264Text).toContain('zscale=t=linear:npl=100')
+    expect(h264Text).toContain('tonemap=tonemap=hable:desat=0')
+    expect(h264Text).not.toContain('yuv420p10le')
+    expect(h264Text).toContain('-color_primaries bt709')
+    expect(h264Text).toContain('-color_trc bt709')
+    expect(h264.notes.join(' ')).toContain('tone-mapped to SDR')
+
+    const forced = planFor(engine(), 'mp4-h265', { hdrMode: 'sdr' }, hdr).args.join(' ')
+    expect(forced).toContain('zscale=t=linear:npl=100')
+    expect(forced).not.toContain('yuv420p10le')
+    expect(forced).toContain('-color_trc bt709')
+  })
+
+  it('preserves 10-bit SDR color and leaves 8-bit SDR alone', () => {
+    const tenBit = planFor(engine(), 'mp4-h265', {}, sdrTenBitMedia()).args.join(' ')
+    expect(tenBit).toContain('-pix_fmt yuv420p10le')
+    expect(tenBit).not.toContain('zscale')
+    expect(tenBit).toContain('-color_primaries bt709')
+
+    const down = planFor(engine(), 'mp4-h264', {}, sdrTenBitMedia()).args.join(' ')
+    expect(down).not.toContain('yuv420p10le')
+    expect(down).not.toContain('zscale')
+
+    const eight = planFor(engine(), 'mp4-h265', {}, media()).args.join(' ')
+    expect(eight).not.toContain('yuv420p10le')
+    expect(eight).not.toContain('zscale')
+    expect(eight).not.toContain('-color_primaries')
+  })
+
+  it('does not tone-map audio-only or remux outputs', () => {
+    const hdr = coloredMedia()
+    const audio = planFor(engine(), 'mp3', {}, hdr).args.join(' ')
+    expect(audio).not.toContain('zscale')
+    expect(audio).not.toContain('-color_primaries')
+    expect(audio).not.toContain('yuv420p10le')
+
+    const remux = planFor(engine(), 'mkv-h265', { remux: true }, hdr).args.join(' ')
+    expect(remux).toContain('-c copy')
+    expect(remux).not.toContain('zscale')
+    expect(remux).not.toContain('-color_primaries')
+    expect(remux).not.toContain('yuv420p10le')
+  })
+
+  it('places HDR tone mapping before rotation in the filter chain', () => {
+    const target = targetFor(engine(), 'mp4-h264')
+    const filters = buildFilters(target, options({ rotate: 90 }), 'cpu', false, true)
+    expect(filters[0]).toContain('zscale=t=linear:npl=100')
+    expect(filters[1]).toBe('transpose=clock')
   })
 })
 

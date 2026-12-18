@@ -86,6 +86,38 @@ const clips = [
   [
     'visual-c.mp3',
     ['-f', 'lavfi', '-i', 'sine=frequency=330:duration=20', '-c:a', 'libmp3lame', '-b:a', '128k']
+  ],
+  [
+    'visual-hdr.mp4',
+    [
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=640x360:rate=25:duration=6',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=520:duration=6',
+      '-vf',
+      'format=yuv420p10le',
+      '-c:v',
+      'libx265',
+      '-preset',
+      'veryfast',
+      '-x265-params',
+      'log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400',
+      '-color_primaries',
+      'bt2020',
+      '-color_trc',
+      'smpte2084',
+      '-colorspace',
+      'bt2020nc',
+      '-color_range',
+      'tv',
+      '-c:a',
+      'aac',
+      '-shortest'
+    ]
   ]
 ]
 
