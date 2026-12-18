@@ -141,6 +141,12 @@ function options(overrides: Partial<ConvertOptions> = {}): ConvertOptions {
     resolution: 'source',
     hardware: 'cpu',
     remux: false,
+    audioTracks: 'first',
+    keepSubtitles: false,
+    trimStartSec: null,
+    trimEndSec: null,
+    normalizeAudio: false,
+    rotate: 0,
     ...overrides
   }
 }
@@ -319,6 +325,158 @@ describe('stream mapping and cover art', () => {
     expect(args).toContain('-vn')
     expect(args).not.toContain('attached_pic')
     expect(args).not.toContain('-map 0:1')
+  })
+})
+
+describe('tracks, subtitles and timing', () => {
+  function multiAudioMedia(): MediaInfo {
+    const video = { ...stream('video', 'h264'), index: 0 }
+    const firstAudio = { ...stream('audio', 'aac'), index: 1 }
+    const secondAudio = { ...stream('audio', 'aac'), index: 2 }
+    return media({
+      streams: [video, firstAudio, secondAudio],
+      video,
+      audio: firstAudio
+    })
+  }
+
+  function subtitleMedia(): MediaInfo {
+    const video = { ...stream('video', 'h264'), index: 0 }
+    const audio = { ...stream('audio', 'aac'), index: 1 }
+    const textSubtitle = { ...stream('subtitle', 'subrip'), index: 2 }
+    const imageSubtitle = { ...stream('subtitle', 'hdmv_pgs_subtitle'), index: 3 }
+    return media({
+      streams: [video, audio, textSubtitle, imageSubtitle],
+      video,
+      audio,
+      subtitleCount: 2
+    })
+  }
+
+  it('maps all audio streams only when explicitly requested and supported', () => {
+    const all = planFor(engine(), 'mp4-h264', { audioTracks: 'all' }, multiAudioMedia())
+    expect(all.args.join(' ')).toContain('-map 0:1')
+    expect(all.args.join(' ')).toContain('-map 0:2')
+
+    const first = planFor(engine(), 'mp4-h264', {}, multiAudioMedia())
+    expect(first.args.join(' ')).toContain('-map 0:1')
+    expect(first.args.join(' ')).not.toContain('-map 0:2')
+
+    const avi = planFor(engine(), 'avi-mpeg4', { audioTracks: 'all' }, multiAudioMedia())
+    expect(avi.args.join(' ')).toContain('-map 0:1')
+    expect(avi.args.join(' ')).not.toContain('-map 0:2')
+  })
+
+  it('converts or copies text subtitles without dropping supported tracks', () => {
+    const mp4 = planFor(engine(), 'mp4-h264', { keepSubtitles: true }, subtitleMedia()).args.join(
+      ' '
+    )
+    expect(mp4).toContain('-map 0:2')
+    expect(mp4).not.toContain('-map 0:3')
+    expect(mp4).toContain('-c:s mov_text')
+    expect(mp4).not.toContain('-sn')
+
+    const mkv = planFor(engine(), 'mkv-h264', { keepSubtitles: true }, subtitleMedia()).args.join(
+      ' '
+    )
+    expect(mkv).toContain('-map 0:2')
+    expect(mkv).toContain('-map 0:3')
+    expect(mkv).toContain('-c:s copy')
+
+    const webm = planFor(engine(), 'webm-vp9', { keepSubtitles: true }, subtitleMedia()).args.join(
+      ' '
+    )
+    expect(webm).toContain('-map 0:2')
+    expect(webm).not.toContain('-map 0:3')
+    expect(webm).toContain('-c:s webvtt')
+
+    const avi = planFor(engine(), 'avi-mpeg4', { keepSubtitles: true }, subtitleMedia()).args.join(
+      ' '
+    )
+    expect(avi).not.toContain('-map 0:2')
+    expect(avi).not.toContain('-c:s')
+    expect(avi).toContain('-sn')
+
+    const dropped = planFor(engine(), 'mp4-h264', {}, subtitleMedia()).args.join(' ')
+    expect(dropped).not.toContain('-map 0:2')
+    expect(dropped).toContain('-sn')
+  })
+
+  it('keeps the subtitle preference but skips subtitle mapping while trimming', () => {
+    const trimmed = planFor(
+      engine(),
+      'mp4-h264',
+      { keepSubtitles: true, trimStartSec: 1 },
+      subtitleMedia()
+    ).args.join(' ')
+    expect(trimmed).toContain('-sn')
+    expect(trimmed).not.toContain('-map 0:2')
+    expect(trimmed).not.toContain('-c:s')
+  })
+
+  it('does not carry subtitle tracks through a remux', () => {
+    const remux = planFor(
+      engine(),
+      'mkv-h264',
+      { remux: true, keepSubtitles: true, audioTracks: 'all' },
+      subtitleMedia()
+    ).args.join(' ')
+    expect(remux).toContain('-c copy')
+    expect(remux).toContain('-map 0:1')
+    expect(remux).not.toContain('-map 0:2')
+  })
+
+  it('seeks to the trim range and keeps metadata while dropping chapters', () => {
+    const trimmed = planFor(engine(), 'mp4-h264', { trimStartSec: 2, trimEndSec: 5 }).args.join(' ')
+    expect(trimmed).toContain('-ss 2 -i /in/movie.mkv -t 3')
+    expect(trimmed).toContain('-map_chapters -1')
+
+    const full = planFor(engine(), 'mp4-h264').args.join(' ')
+    expect(full).not.toContain('-ss 2')
+    expect(full).not.toContain('-t 3')
+    expect(full).not.toContain('-map_chapters -1')
+  })
+
+  it('normalizes loudness only when re-encoding and audio is present', () => {
+    const normalized = planFor(engine(), 'mp4-h264', { normalizeAudio: true }).args.join(' ')
+    expect(normalized).toContain('-af loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000')
+    expect(normalized).toContain('-c:a aac')
+
+    const remux = planFor(engine(), 'mp4-h264', {
+      normalizeAudio: true,
+      remux: true
+    }).args.join(' ')
+    expect(remux).not.toContain('loudnorm')
+
+    const noAudio = media()
+    noAudio.video = { ...noAudio.video!, index: 0 }
+    noAudio.audio = null
+    noAudio.streams = [noAudio.video]
+    const silent = planFor(engine(), 'mp4-h264', { normalizeAudio: true }, noAudio).args.join(' ')
+    expect(silent).not.toContain('loudnorm')
+  })
+})
+
+describe('rotation filters', () => {
+  it('prefixes rotation before crop and scale', () => {
+    const eng = engine()
+    const target = targetFor(eng, 'mp4-h264')
+    expect(buildFilters(target, options({ rotate: 90 }), 'cpu')).toEqual(['transpose=clock'])
+    expect(buildFilters(target, options({ rotate: 180 }), 'cpu')).toEqual([
+      'transpose=clock',
+      'transpose=clock'
+    ])
+    expect(buildFilters(target, options({ rotate: 270 }), 'cpu')).toEqual(['transpose=cclock'])
+    expect(buildFilters(target, options({ rotate: 90, resolution: '720' }), 'cpu')[0]).toBe(
+      'transpose=clock'
+    )
+  })
+
+  it('applies rotation only for re-encoded video outputs', () => {
+    const rotated = planFor(engine(), 'mp4-h264', { rotate: 90 }).args.join(' ')
+    expect(rotated).toContain('-vf transpose=clock')
+    const remux = planFor(engine(), 'mp4-h264', { rotate: 90, remux: true }).args.join(' ')
+    expect(remux).not.toContain('transpose')
   })
 })
 

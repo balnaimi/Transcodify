@@ -22,6 +22,12 @@ export type ResolutionPreset = 'source' | '2160' | '1440' | '1080' | '720' | '48
 /** Output framing: keep the source aspect ratio or crop to a vertical 9:16 video. */
 export type AspectMode = 'source' | 'vertical'
 
+/** Which audio streams are written to the output. */
+export type AudioTracksMode = 'first' | 'all'
+
+/** Clockwise rotation applied after the source's own orientation metadata. */
+export type RotateMode = 0 | 90 | 180 | 270
+
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
 
 /**
@@ -169,6 +175,18 @@ export interface ConvertOptions {
   aspect: AspectMode
   /** Preset the options came from, for the UI to show the active one. */
   presetId: string | null
+  /** Keep only the first audio stream, or every audio stream the target allows. */
+  audioTracks: AudioTracksMode
+  /** Preserve subtitle tracks in containers that can carry them. */
+  keepSubtitles: boolean
+  /** Trim start in seconds; null starts at the beginning of the file. */
+  trimStartSec: number | null
+  /** Trim end in seconds; null runs to the end of the file. */
+  trimEndSec: number | null
+  /** Normalize audio loudness while re-encoding. */
+  normalizeAudio: boolean
+  /** Additional clockwise rotation for video targets. */
+  rotate: RotateMode
 }
 
 /** Set when the current target can copy the source streams as-is. */

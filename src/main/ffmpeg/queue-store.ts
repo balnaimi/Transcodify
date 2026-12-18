@@ -72,7 +72,26 @@ function asJob(value: unknown): PersistedJob | null {
       sizeTargetMb:
         typeof input.options.sizeTargetMb === 'number' ? input.options.sizeTargetMb : null,
       aspect: input.options.aspect === 'vertical' ? 'vertical' : 'source',
-      presetId: typeof input.options.presetId === 'string' ? input.options.presetId : null
+      presetId: typeof input.options.presetId === 'string' ? input.options.presetId : null,
+      audioTracks: input.options.audioTracks === 'all' ? 'all' : 'first',
+      keepSubtitles: input.options.keepSubtitles === true,
+      trimStartSec:
+        typeof input.options.trimStartSec === 'number' &&
+        Number.isFinite(input.options.trimStartSec) &&
+        input.options.trimStartSec >= 0
+          ? input.options.trimStartSec
+          : null,
+      trimEndSec:
+        typeof input.options.trimEndSec === 'number' &&
+        Number.isFinite(input.options.trimEndSec) &&
+        input.options.trimEndSec >= 0
+          ? input.options.trimEndSec
+          : null,
+      normalizeAudio: input.options.normalizeAudio === true,
+      rotate:
+        input.options.rotate === 90 || input.options.rotate === 180 || input.options.rotate === 270
+          ? input.options.rotate
+          : 0
     },
     remuxPossible: input.remuxPossible === true,
     status: (input.status ?? 'queued') as JobStatus,

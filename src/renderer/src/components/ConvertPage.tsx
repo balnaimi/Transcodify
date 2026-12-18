@@ -65,7 +65,13 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
     remux: false,
     sizeTargetMb: null,
     aspect: 'source',
-    presetId: null
+    presetId: null,
+    audioTracks: 'first',
+    keepSubtitles: true,
+    trimStartSec: null,
+    trimEndSec: null,
+    normalizeAudio: false,
+    rotate: 0
   }))
   const [selected, setSelected] = useState<string[]>([])
   const [filter, setFilter] = useState<QueueFilter>('all')

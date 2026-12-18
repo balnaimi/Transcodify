@@ -84,7 +84,13 @@ const OPTIONS: ConvertOptions = {
   remux: false,
   sizeTargetMb: null,
   aspect: 'source',
-  presetId: null
+  presetId: null,
+  audioTracks: 'first',
+  keepSubtitles: false,
+  trimStartSec: null,
+  trimEndSec: null,
+  normalizeAudio: false,
+  rotate: 0
 }
 
 function target(id: string, eng = engine()): OutputTarget {

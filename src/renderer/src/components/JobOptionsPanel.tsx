@@ -5,9 +5,16 @@ import type {
   JobKind,
   OutputTarget,
   QualityPreset,
-  ResolutionPreset
+  ResolutionPreset,
+  RotateMode
 } from '../../../shared/types'
-import { selectionAllowsTargetChange, targetsForKinds } from '../../../shared/media'
+import {
+  normalizeConvertOptions,
+  selectionAllowsTargetChange,
+  subtitleSupport,
+  supportsMultipleAudioTracks,
+  targetsForKinds
+} from '../../../shared/media'
 import { applyPreset, matchPreset, presetsForKind } from '../../../shared/presets'
 import { Icon } from '../icons'
 import { resolutionKey } from '../lib'
@@ -64,10 +71,33 @@ export default function JobOptionsPanel({
   const videoTargets = pool.filter((target) => target.group === 'video')
   const audioTargets = pool.filter((target) => target.group === 'audio')
   const current = pool.find((target) => target.id === options.targetId) ?? pool[0]
+  const hasAnyAudio =
+    kinds.length === 0 || kinds.some((kind) => kind === 'video' || kind === 'audio')
+  const hasAnyVideo =
+    kinds.length === 0 || kinds.some((kind) => kind === 'video' || kind === 'video-only')
+  const trimActive = (options.trimStartSec ?? 0) > 0 || options.trimEndSec != null
+  const canKeepSubtitles =
+    !!current && hasAnyVideo && !options.remux && !trimActive && subtitleSupport(current) !== 'none'
+  const allowAllAudio =
+    !!current && hasAnyAudio && !options.remux && supportsMultipleAudioTracks(current)
+  const canNormalizeAudio =
+    !!current && hasAnyAudio && !options.remux && current.audioEncoder !== null
+  const trimInvalid =
+    options.trimEndSec != null && options.trimEndSec <= (options.trimStartSec ?? 0)
+
+  const applyOptions = (next: ConvertOptions): void => {
+    const target = targets.find((item) => item.id === next.targetId) ?? current
+    const normalized = target ? normalizeConvertOptions(next, target) : { ...next }
+    if (!hasAnyAudio) {
+      normalized.audioTracks = 'first'
+      normalized.normalizeAudio = false
+    }
+    if (!hasAnyVideo) normalized.keepSubtitles = false
+    onChange({ ...normalized, presetId: matchPreset(normalized) })
+  }
 
   const emit = (patch: Partial<ConvertOptions>): void => {
-    const next = { ...options, ...patch }
-    onChange({ ...patch, presetId: matchPreset(next) })
+    applyOptions({ ...options, ...patch })
   }
 
   const presetKind: JobKind =
@@ -128,7 +158,7 @@ export default function JobOptionsPanel({
             value={options.presetId ?? ''}
             onChange={(event) => {
               const preset = presets.find((item) => item.id === event.target.value)
-              if (preset) onChange(applyPreset(options, preset))
+              if (preset) applyOptions(applyPreset(options, preset))
             }}
             disabled={!canChangeTarget}
           >
@@ -267,9 +297,7 @@ export default function JobOptionsPanel({
           <select
             id="hardware-select"
             value={options.hardware}
-            onChange={(event) =>
-              onChange({ hardware: event.target.value === 'cpu' ? 'cpu' : 'auto' })
-            }
+            onChange={(event) => emit({ hardware: event.target.value === 'cpu' ? 'cpu' : 'auto' })}
           >
             <option value="auto">{t('hardwareMode.auto')}</option>
             <option value="cpu">{t('hardwareMode.cpu')}</option>
@@ -281,12 +309,134 @@ export default function JobOptionsPanel({
             <input
               type="checkbox"
               checked={options.remux}
-              onChange={(event) => onChange({ remux: event.target.checked })}
+              onChange={(event) => emit({ remux: event.target.checked })}
             />
             <span>{t('convert.remux')}</span>
           </label>
           <div className="hint">{t('convert.remuxHint')}</div>
         </div>
+
+        {options.remux && <div className="hint">{t('convert.remuxTracksHint')}</div>}
+
+        <div className="section-label">{t('convert.tracksTitle')}</div>
+
+        {current?.group === 'video' && current.audioEncoder !== null && hasAnyAudio && (
+          <div className="field">
+            <label htmlFor="audio-tracks-select">{t('convert.audioTracks')}</label>
+            <select
+              id="audio-tracks-select"
+              value={options.audioTracks}
+              disabled={options.remux}
+              onChange={(event) =>
+                emit({ audioTracks: event.target.value === 'all' ? 'all' : 'first' })
+              }
+            >
+              <option value="first">{t('convert.audioFirst')}</option>
+              <option value="all" disabled={!allowAllAudio}>
+                {t('convert.audioAll')}
+              </option>
+            </select>
+            {!allowAllAudio && <div className="hint">{t('convert.audioAllHint')}</div>}
+          </div>
+        )}
+
+        {hasAnyVideo && current && subtitleSupport(current) !== 'none' && (
+          <div className="field">
+            <label htmlFor="subtitles-select">{t('convert.subtitles')}</label>
+            <select
+              id="subtitles-select"
+              value={options.keepSubtitles ? 'keep' : 'drop'}
+              disabled={!canKeepSubtitles}
+              onChange={(event) => emit({ keepSubtitles: event.target.value === 'keep' })}
+            >
+              <option value="drop">{t('convert.subtitlesDrop')}</option>
+              <option value="keep">{t('convert.subtitlesKeep')}</option>
+            </select>
+            <div className="hint">
+              {canKeepSubtitles
+                ? subtitleSupport(current) === 'copy'
+                  ? t('convert.subtitlesCopyHint')
+                  : t('convert.subtitlesHint')
+                : t('convert.subtitlesBlockedHint')}
+            </div>
+          </div>
+        )}
+
+        {current && current.audioEncoder !== null && hasAnyAudio && (
+          <div className="check-row">
+            <label>
+              <input
+                type="checkbox"
+                checked={options.normalizeAudio}
+                disabled={!canNormalizeAudio}
+                onChange={(event) => emit({ normalizeAudio: event.target.checked })}
+              />
+              <span>{t('convert.normalizeAudio')}</span>
+            </label>
+            <div className="hint">{t('convert.normalizeAudioHint')}</div>
+          </div>
+        )}
+
+        {hasAnyVideo && current?.group === 'video' && current.videoEncoder !== null && (
+          <div className="field">
+            <label htmlFor="rotate-select">{t('convert.rotate')}</label>
+            <select
+              id="rotate-select"
+              value={String(options.rotate ?? 0)}
+              disabled={options.remux}
+              onChange={(event) => emit({ rotate: Number(event.target.value) as RotateMode })}
+            >
+              <option value="0">{t('convert.rotateNone')}</option>
+              <option value="90">{t('convert.rotate90')}</option>
+              <option value="180">{t('convert.rotate180')}</option>
+              <option value="270">{t('convert.rotate270')}</option>
+            </select>
+            <div className="hint">{t('convert.rotateHint')}</div>
+          </div>
+        )}
+
+        <div className="form-row">
+          <div className="field">
+            <label htmlFor="trim-start">{t('convert.trimStart')}</label>
+            <input
+              id="trim-start"
+              type="number"
+              min={0}
+              step={0.1}
+              value={options.trimStartSec ?? ''}
+              onChange={(event) => {
+                const value = event.target.value.trim()
+                if (value === '') {
+                  emit({ trimStartSec: null })
+                  return
+                }
+                const seconds = Number(value)
+                if (Number.isFinite(seconds)) emit({ trimStartSec: Math.max(0, seconds) })
+              }}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="trim-end">{t('convert.trimEnd')}</label>
+            <input
+              id="trim-end"
+              type="number"
+              min={0}
+              step={0.1}
+              value={options.trimEndSec ?? ''}
+              onChange={(event) => {
+                const value = event.target.value.trim()
+                if (value === '') {
+                  emit({ trimEndSec: null })
+                  return
+                }
+                const seconds = Number(value)
+                if (Number.isFinite(seconds)) emit({ trimEndSec: Math.max(0, seconds) })
+              }}
+            />
+          </div>
+        </div>
+        <div className="hint">{t('convert.trimHint')}</div>
+        {trimInvalid && <div className="field-error">{t('convert.trimInvalid')}</div>}
 
         {silentVideo && (
           <div className="notice warn compact">

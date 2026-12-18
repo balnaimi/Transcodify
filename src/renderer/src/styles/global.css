@@ -564,8 +564,6 @@ svg {
 }
 
 .inspector {
-  position: sticky;
-  top: 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1390,6 +1388,12 @@ svg {
 
 .hint {
   color: var(--text-soft);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.field-error {
+  color: var(--danger);
   font-size: 10px;
   line-height: 1.5;
 }

@@ -89,6 +89,12 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
         sizeTargetMb: null,
         aspect: 'source',
         presetId: null,
+        audioTracks: 'first',
+        keepSubtitles: true,
+        trimStartSec: null,
+        trimEndSec: null,
+        normalizeAudio: false,
+        rotate: 0,
         ...patch
       } as never,
       jobKind(media),

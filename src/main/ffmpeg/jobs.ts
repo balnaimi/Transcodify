@@ -11,9 +11,16 @@ import type {
   ConvertOptions,
   JobInfo,
   JobProgress,
+  OutputTarget,
   QueueSnapshot
 } from '../../shared/types'
-import { jobKind } from '../../shared/media'
+import {
+  effectiveDuration,
+  hasAudioStream,
+  hasVideoStream,
+  jobKind,
+  normalizeConvertOptions
+} from '../../shared/media'
 import { loadSettings } from '../store'
 import { canRemux, findTarget } from './catalog'
 import { getEngine, getEngineWithHardware } from './engine'
@@ -146,6 +153,24 @@ function baseName(filePath: string): string {
   return filePath.split(/[\\/]/).pop() ?? filePath
 }
 
+/** Apply target limitations and file-kind restrictions to a job's options. */
+function compatibleOptions(
+  raw: ConvertOptions,
+  target: OutputTarget,
+  kind: JobInfo['kind']
+): ConvertOptions {
+  const options = normalizeConvertOptions(raw, target)
+  if (!hasAudioStream(kind)) {
+    options.audioTracks = 'first'
+    options.normalizeAudio = false
+  }
+  if (!hasVideoStream(kind)) {
+    options.keepSubtitles = false
+    options.rotate = 0
+  }
+  return options
+}
+
 /**
  * Collision check that also counts the paths already reserved by other waiting jobs.
  * Without it two jobs from the same source resolve to the same output file and the
@@ -185,6 +210,8 @@ export async function addJobs(req: AddJobsRequest): Promise<AddJobsResult> {
       const media = await probeFile(engine.ffprobePath, file)
       if (target.group === 'audio' && !media.audio) throw new Error('audio-missing')
       if (target.group === 'video' && !media.video) throw new Error('video-missing')
+      const kind = jobKind(media)
+      const options = compatibleOptions(item.options, target, kind)
 
       const resolved = resolveOutputPath({
         inputPath: file,
@@ -205,8 +232,8 @@ export async function addJobs(req: AddJobsRequest): Promise<AddJobsResult> {
         outputPath: resolved.path,
         outputName: baseName(resolved.path),
         media,
-        kind: jobKind(media),
-        options: { ...item.options },
+        kind,
+        options,
         remuxPossible: canRemux(target, media),
         status: 'queued',
         progress: emptyProgress(),
@@ -415,10 +442,14 @@ async function runJob(job: JobInfo): Promise<void> {
     const target = findTarget(engine, job.options.targetId)
     if (!target) throw new Error('target-unavailable')
 
-    const options: ConvertOptions = {
-      ...job.options,
-      remux: job.options.remux && canRemux(target, job.media)
-    }
+    const options: ConvertOptions = compatibleOptions(
+      {
+        ...job.options,
+        remux: job.options.remux && canRemux(target, job.media)
+      },
+      target,
+      job.kind
+    )
     const plan = buildPlan({
       inputPath: job.inputPath,
       outputPath: job.outputPath,
@@ -449,7 +480,7 @@ async function runJob(job: JobInfo): Promise<void> {
         engine.ffmpegPath,
         plan.prePassArgs,
         runtime,
-        job.media?.durationSec ?? 0,
+        effectiveDuration(job.media?.durationSec ?? 0, options),
         { from: 0, to: 45 }
       )
       if (runtime.canceled) throw new Error('canceled')
@@ -469,7 +500,7 @@ async function runJob(job: JobInfo): Promise<void> {
       engine.ffmpegPath,
       plan.args,
       runtime,
-      job.media?.durationSec ?? 0,
+      effectiveDuration(job.media?.durationSec ?? 0, options),
       { from: plan.prePassArgs ? 45 : 0, to: 100 },
       // This is the pass that writes the real output file.
       true
@@ -536,10 +567,11 @@ export async function updateJobOptions(
   for (const id of ids) {
     const job = jobs.get(id)
     if (!job || job.status !== 'queued') continue
-    const options: ConvertOptions = { ...job.options, ...patch }
-    const target = findTarget(engine, options.targetId)
+    const pending: ConvertOptions = { ...job.options, ...patch }
+    const target = findTarget(engine, pending.targetId)
     if (!target) continue
 
+    const options = compatibleOptions(pending, target, job.kind)
     job.options = options
     job.remuxPossible = canRemux(target, job.media)
 

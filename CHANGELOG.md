@@ -13,6 +13,30 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
+### Added
+
+- Track controls for video outputs: keep the first audio track or every audio track supported by
+  MP4, MOV, MKV, WebM, and MPEG-TS targets, and carry text subtitle tracks into MP4, MOV, MKV, and
+  WebM (image-based subtitles are kept when the container can copy them).
+- Light editing in the output inspector: trim start and end in seconds, rotate video in 90-degree
+  steps, and normalize audio loudness to about -16 LUFS with a -1.5 dBTP true peak.
+- Trim, subtitle, rotation, and loudness preferences are preserved across remux toggles and queue
+  restarts, with disabled controls and hints wherever the target cannot honour them.
+
+### Changed
+
+- Progress, ETA, and target-size bitrate calculations now use the trimmed duration, and two-pass
+  size targeting accounts for every selected audio track.
+- Trimming drops chapter markers because their timestamps no longer apply, and skips subtitle
+  mapping so cue times cannot extend the trimmed output. Global metadata and chapters remain copied
+  by the container defaults whenever they are supported.
+- Remux continues to copy the first audio track and skip subtitles, rotation, and loudness
+  normalization; the interface now states that explicitly.
+- The output inspector scrolls with the page instead of sticking, so the expanded track and editing
+  controls remain reachable on shorter windows.
+
 ## [1.1.0] - 2026-12-18
 
 ### Changed

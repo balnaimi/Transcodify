@@ -2,6 +2,12 @@ import { describe, it, expect } from 'vitest'
 import {
   adaptOptions,
   defaultTargetId,
+  effectiveDuration,
+  normalizeConvertOptions,
+  subtitleEncoder,
+  subtitleSupport,
+  supportsMultipleAudioTracks,
+  trimWindow,
   hasAudioStream,
   hasVideoStream,
   isTargetCompatible,
@@ -76,6 +82,25 @@ function target(id: string, group: 'video' | 'audio', available = true): OutputT
   }
 }
 
+function containerTarget(
+  container: string,
+  group: 'video' | 'audio' = 'video',
+  audioEncoder: string | null = group === 'audio' ? 'libmp3lame' : 'aac'
+): OutputTarget {
+  return {
+    id: `${container}-test`,
+    group,
+    label: container,
+    container,
+    extension: container,
+    videoEncoder: group === 'audio' ? null : 'libx264',
+    family: group === 'audio' ? null : 'h264',
+    audioEncoder,
+    lossless: false,
+    available: true
+  }
+}
+
 const TARGETS: OutputTarget[] = [
   target('mp4-h264', 'video'),
   target('mkv-h265', 'video'),
@@ -90,7 +115,13 @@ const BASE: ConvertOptions = {
   quality: 'balanced',
   resolution: '1080',
   hardware: 'auto',
-  remux: false
+  remux: false,
+  audioTracks: 'first',
+  keepSubtitles: false,
+  trimStartSec: null,
+  trimEndSec: null,
+  normalizeAudio: false,
+  rotate: 0
 }
 
 describe('jobKind', () => {
@@ -173,6 +204,120 @@ describe('adaptOptions', () => {
     adaptOptions(input, 'audio', TARGETS)
     expect(input.targetId).toBe('mp4-h264')
     expect(input.resolution).toBe('1080')
+  })
+
+  it('clears advanced options that no longer apply to the file kind', () => {
+    const advanced: ConvertOptions = {
+      ...BASE,
+      resolution: '1080',
+      audioTracks: 'all',
+      keepSubtitles: true,
+      normalizeAudio: true,
+      rotate: 90
+    }
+    const audio = adaptOptions(advanced, 'audio', TARGETS)
+    expect(audio.targetId).toBe('mp3')
+    expect(audio.audioTracks).toBe('first')
+    expect(audio.keepSubtitles).toBe(false)
+    expect(audio.normalizeAudio).toBe(true)
+    expect(audio.rotate).toBe(0)
+
+    const silent = adaptOptions(advanced, 'video-only', TARGETS)
+    expect(silent.audioTracks).toBe('first')
+    expect(silent.normalizeAudio).toBe(false)
+    expect(silent.keepSubtitles).toBe(true)
+    expect(silent.rotate).toBe(90)
+  })
+})
+
+describe('track and subtitle compatibility', () => {
+  it('offers multiple audio tracks only for containers that support them', () => {
+    for (const container of ['mp4', 'mov', 'matroska', 'webm', 'mpegts']) {
+      expect(supportsMultipleAudioTracks(containerTarget(container))).toBe(true)
+    }
+    expect(supportsMultipleAudioTracks(containerTarget('avi'))).toBe(false)
+    expect(supportsMultipleAudioTracks(containerTarget('mp4', 'audio'))).toBe(false)
+    expect(supportsMultipleAudioTracks(containerTarget('gif', 'video', null))).toBe(false)
+  })
+
+  it('detects subtitle support and the encoder used for it', () => {
+    expect(subtitleSupport(containerTarget('matroska'))).toBe('copy')
+    expect(subtitleSupport(containerTarget('mp4'))).toBe('text')
+    expect(subtitleSupport(containerTarget('mov'))).toBe('text')
+    expect(subtitleSupport(containerTarget('webm'))).toBe('text')
+    expect(subtitleSupport(containerTarget('avi'))).toBe('none')
+    expect(subtitleSupport(containerTarget('mp4', 'audio'))).toBe('none')
+    expect(subtitleEncoder(containerTarget('matroska'))).toBe('copy')
+    expect(subtitleEncoder(containerTarget('mp4'))).toBe('mov_text')
+    expect(subtitleEncoder(containerTarget('webm'))).toBe('webvtt')
+    expect(subtitleEncoder(containerTarget('avi'))).toBeNull()
+  })
+
+  it('drops combinations the target cannot honour', () => {
+    const advanced: ConvertOptions = {
+      ...BASE,
+      audioTracks: 'all',
+      keepSubtitles: true,
+      trimStartSec: 2,
+      trimEndSec: null,
+      normalizeAudio: true,
+      rotate: 90
+    }
+    const remux = normalizeConvertOptions(
+      { ...advanced, remux: true, trimStartSec: null },
+      containerTarget('matroska')
+    )
+    expect(remux.audioTracks).toBe('all')
+    expect(remux.keepSubtitles).toBe(true)
+    expect(remux.normalizeAudio).toBe(true)
+    expect(remux.rotate).toBe(90)
+
+    const audio = normalizeConvertOptions(advanced, target('mp3', 'audio'))
+    expect(audio.audioTracks).toBe('first')
+    expect(audio.keepSubtitles).toBe(false)
+    expect(audio.normalizeAudio).toBe(true)
+    expect(audio.rotate).toBe(0)
+
+    const trimmed = normalizeConvertOptions(advanced, containerTarget('matroska'))
+    expect(trimmed.keepSubtitles).toBe(true)
+    expect(trimmed.audioTracks).toBe('all')
+    expect(trimmed.trimStartSec).toBe(2)
+    expect(trimmed.normalizeAudio).toBe(true)
+    expect(trimmed.rotate).toBe(90)
+
+    const avi = normalizeConvertOptions(advanced, containerTarget('avi'))
+    expect(avi.audioTracks).toBe('first')
+    expect(avi.keepSubtitles).toBe(false)
+  })
+
+  it('computes trim windows and rejects empty ranges', () => {
+    expect(trimWindow(10, { trimStartSec: null, trimEndSec: null })).toEqual({
+      startSec: 0,
+      durationSec: 10,
+      applied: false
+    })
+    expect(trimWindow(10, { trimStartSec: 2, trimEndSec: 5 })).toEqual({
+      startSec: 2,
+      durationSec: 3,
+      applied: true
+    })
+    expect(trimWindow(10, { trimStartSec: 4, trimEndSec: 99 })).toEqual({
+      startSec: 4,
+      durationSec: 6,
+      applied: true
+    })
+    expect(trimWindow(10, { trimStartSec: 6, trimEndSec: 2 })).toEqual({
+      startSec: 0,
+      durationSec: 10,
+      applied: false
+    })
+    expect(trimWindow(0, { trimStartSec: 5, trimEndSec: 8 })).toEqual({
+      startSec: 5,
+      durationSec: 3,
+      applied: true
+    })
+    expect(effectiveDuration(10, { ...BASE, trimStartSec: 2, trimEndSec: 5 })).toBe(3)
+    expect(effectiveDuration(10, BASE)).toBe(10)
   })
 })
 

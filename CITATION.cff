@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: 'If you use Transcodify in research or teaching, please cite it as below.'
 title: 'Transcodify'
 type: software
-version: 1.1.0
-date-released: 2026-12-18
+version: 1.2.0
+date-released: 2026-12-19
 authors:
   - family-names: 'balnaimi'
     email: 'bghub@balnaimi.com'
@@ -13,7 +13,8 @@ license: 'CC-BY-NC-SA-4.0'
 abstract: >-
   Transcodify is a private, offline audio and video converter for Linux. It bundles FFmpeg,
   supports hardware-accelerated encoding with CPU fallback, and provides a persistent batch
-  queue, presets, target-size encoding, a comparison player, and quality measurement.
+  queue, presets, target-size encoding, multi-track and subtitle preservation, trimming, rotation,
+  loudness normalization, a comparison player, and quality measurement.
 keywords:
   - audio
   - video

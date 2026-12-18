@@ -34,8 +34,9 @@ Main process
    classified as video with audio, video without audio, audio, or unknown, and settings are adapted
    so audio-only files never receive a video target.
 2. **Plan.** `src/main/ffmpeg/plan.ts` turns a target, quality, resolution, framing, hardware mode,
-   and optional target size into an explicit FFmpeg argument vector. FFmpeg command lines are
-   displayed and copyable so every output is reproducible.
+   optional target size, track selection, and trim/rotation/loudness edits into an explicit FFmpeg
+   argument vector. Shared helpers decide which audio and subtitle tracks the target can carry.
+   FFmpeg command lines are displayed and copyable so every output is reproducible.
 3. **Queue.** Jobs remain explicit until the user starts them. Progress is parsed from FFmpeg's
    `-progress` stream. Jobs can be paused, cancelled, retried, removed, and restored after a
    restart.

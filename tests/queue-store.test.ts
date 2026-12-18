@@ -21,7 +21,13 @@ const OPTIONS: ConvertOptions = {
   remux: false,
   sizeTargetMb: null,
   aspect: 'source',
-  presetId: null
+  presetId: null,
+  audioTracks: 'first',
+  keepSubtitles: false,
+  trimStartSec: null,
+  trimEndSec: null,
+  normalizeAudio: false,
+  rotate: 0
 }
 
 function job(overrides: Partial<JobInfo> = {}): JobInfo {
@@ -157,6 +163,12 @@ describe('queue persistence', () => {
     expect(options.sizeTargetMb).toBeNull()
     expect(options.aspect).toBe('source')
     expect(options.presetId).toBeNull()
+    expect(options.audioTracks).toBe('first')
+    expect(options.keepSubtitles).toBe(false)
+    expect(options.trimStartSec).toBeNull()
+    expect(options.trimEndSec).toBeNull()
+    expect(options.normalizeAudio).toBe(false)
+    expect(options.rotate).toBe(0)
   })
 
   it('keeps the list bounded', () => {

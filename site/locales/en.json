@@ -44,6 +44,8 @@
     "lede": "A focused desktop tool for the conversions people actually do, from phone clips to archive masters.",
     "formatsTitle": "The full FFmpeg toolbox",
     "formatsBody": "MP4, MKV, WebM, MOV, AVI, MP3, FLAC, Opus and more: 36 checked output targets. Remux without re-encoding, crop to vertical, or extract only the audio.",
+    "tracksTitle": "Tracks and light edits",
+    "tracksBody": "Keep the first audio track or every compatible audio track, carry text subtitles into the output, trim start and end in seconds, rotate, and normalize loudness without leaving the queue.",
     "hardwareTitle": "Hardware when it helps",
     "hardwareBody": "Transcodify probes VAAPI, NVENC, AMF, QSV and VideoToolbox with a real test encode, then falls back to the CPU when needed.",
     "queueTitle": "A queue that behaves",

@@ -1,5 +1,13 @@
 import path from 'path'
 import { SIZE_COMPENSATION, abrLimits, targetVideoBitrateKbps } from './bitrate'
+import {
+  effectiveDuration,
+  isTextSubtitleCodec,
+  normalizeConvertOptions,
+  subtitleEncoder,
+  subtitleSupport,
+  trimWindow
+} from '../../shared/media'
 import type {
   AccelKind,
   ConvertOptions,
@@ -7,7 +15,8 @@ import type {
   MediaInfo,
   OutputTarget,
   QualityPreset,
-  ResolutionPreset
+  ResolutionPreset,
+  RotateMode
 } from '../../shared/types'
 
 // Command planning: turns a target + quality + detected engine into the exact
@@ -90,12 +99,53 @@ const HVC1_CONTAINERS = new Set(['mp4', 'mov', 'ipod'])
 /** Containers that can carry an attached picture (cover art). */
 const COVER_CONTAINERS = new Set(['mp3', 'ipod', 'mp4', 'mov', 'matroska', 'flac'])
 
+const ROTATION_FILTERS: Record<RotateMode, string[]> = {
+  0: [],
+  90: ['transpose=clock'],
+  180: ['transpose=clock', 'transpose=clock'],
+  270: ['transpose=cclock']
+}
+
+/** Filters for the requested rotation; FFmpeg already applied source autorotation. */
+function rotationFilters(rotate: RotateMode | undefined): string[] {
+  if (rotate === 90 || rotate === 180 || rotate === 270) return ROTATION_FILTERS[rotate]
+  return []
+}
+
 function videoMap(media: MediaInfo | null): string {
   return media?.video ? `0:${media.video.index}` : '0:v:0?'
 }
 
 function audioMap(media: MediaInfo | null): string {
   return media?.audio ? `0:${media.audio.index}` : '0:a:0?'
+}
+
+/** Explicit `-map` destinations for the selected audio streams. */
+function audioMaps(media: MediaInfo | null, mode: 'first' | 'all'): string[] {
+  if (!media) return ['0:a:0?']
+  const audioStreams = media.streams.filter((stream) => stream.type === 'audio')
+  if (audioStreams.length === 0) return []
+  if (mode === 'all') return audioStreams.map((stream) => `0:${stream.index}`)
+  const first = media.audio ?? audioStreams[0]
+  return [`0:${first.index}`]
+}
+
+/** How many audio streams the selected output will contain. */
+function audioTrackCount(media: MediaInfo | null, mode: 'first' | 'all'): number {
+  if (mode !== 'all' || !media) return 1
+  return Math.max(1, media.streams.filter((stream) => stream.type === 'audio').length)
+}
+
+/** Seconds formatted compactly for FFmpeg arguments. */
+function seconds(value: number): string {
+  return String(Math.round(value * 1000) / 1000)
+}
+
+/** EBU R128 loudness filter; keep the source sample rate after loudnorm's 192 kHz path. */
+function loudnessFilter(media: MediaInfo | null): string {
+  const rate =
+    media?.audio?.sampleRate && media.audio.sampleRate > 0 ? media.audio.sampleRate : 48000
+  return `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=${rate}`
 }
 
 /** How the encoder is driven: constant quality or an exact size budget. */
@@ -339,14 +389,12 @@ export function buildFilters(
   alignEven = false
 ): string[] {
   const height = resolutionHeight(options.resolution)
-  const filters: string[] = []
+  const filters: string[] = rotationFilters(options.rotate)
 
   if (target.family === 'gif') {
     const width = height ? Math.round((height * 16) / 9) : 480
-    filters.push(
-      `fps=15,scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256[p];[b][p]paletteuse=dither=bayer`
-    )
-    return filters
+    const chain = `fps=15,scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256[p];[b][p]paletteuse=dither=bayer`
+    return [filters.length > 0 ? `${filters.join(',')},${chain}` : chain]
   }
 
   // `trunc(.../2)*2` keeps both dimensions even: yuv420p based encoders (x264, x265,
@@ -382,9 +430,21 @@ function globalAccelArgs(accel: AccelKind, engine: EngineInfo): string[] {
 }
 
 export function buildPlan(req: PlanRequest): Plan {
-  const { target, options, engine, media } = req
+  const { target, engine, media } = req
+  const options = normalizeConvertOptions(req.options, target)
   const q = QUALITY_LEVELS[options.quality]
+  // Remux ignores these preferences; keep them stored so toggling remux off restores them.
+  const mappedAudioTracks = options.remux ? 'first' : options.audioTracks
   const notes: string[] = []
+  const trim = trimWindow(media?.durationSec ?? 0, options)
+
+  if (trim.applied) {
+    const end = trim.durationSec !== null ? trim.startSec + trim.durationSec : null
+    notes.push(`trim: ${seconds(trim.startSec)}s${end !== null ? ` to ${seconds(end)}s` : ''}`)
+  }
+  if (!options.remux && options.rotate !== 0) {
+    notes.push(`rotate: ${options.rotate} degrees clockwise`)
+  }
 
   const head = [
     '-hide_banner',
@@ -395,8 +455,10 @@ export function buildPlan(req: PlanRequest): Plan {
     'pipe:1',
     '-nostats',
     '-y',
+    ...(trim.applied && trim.startSec > 0 ? ['-ss', seconds(trim.startSec)] : []),
     '-i',
-    req.inputPath
+    req.inputPath,
+    ...(trim.applied && trim.durationSec !== null ? ['-t', seconds(trim.durationSec)] : [])
   ]
 
   const acceleratorsDisabled = options.hardware === 'cpu' || target.lossless
@@ -412,7 +474,7 @@ export function buildPlan(req: PlanRequest): Plan {
   const logFile = `${req.outputPath}.passlog`
 
   // --- size targeting -------------------------------------------------------
-  const durationSec = media?.durationSec ?? 0
+  const durationSec = effectiveDuration(media?.durationSec ?? 0, options)
   const sizeTargetMb = options.sizeTargetMb
   const sizeMode =
     sizeTargetMb != null &&
@@ -422,17 +484,17 @@ export function buildPlan(req: PlanRequest): Plan {
     !target.lossless &&
     durationSec > 0
 
-  // Keep the audio track small enough to leave room for video at tiny targets.
+  // Keep each audio track small enough to leave room for video at tiny targets.
   const audioKbps = sizeMode ? Math.min(q.audioKbps || 192, 192) : q.audioKbps
   const sizedQuality: QualityLevel = { ...q, audioKbps }
+  const audioBudgetKbps = audioKbps * audioTrackCount(media, mappedAudioTracks)
 
-  let options_: ConvertOptions = options
   let rate: RateControl = { mode: 'quality', videoKbps: 0, pass: 0, logFile }
   if (sizeMode && sizeTargetMb != null) {
     const videoKbps = targetVideoBitrateKbps({
       targetMb: sizeTargetMb,
       durationSec,
-      audioKbps,
+      audioKbps: audioBudgetKbps,
       compensation: SIZE_COMPENSATION
     })
     const twoPass = videoEncoder === 'libx264' || videoEncoder === 'libx265'
@@ -441,27 +503,57 @@ export function buildPlan(req: PlanRequest): Plan {
       `size target: ${sizeTargetMb} MB -> video ${videoKbps} kbit/s${twoPass ? ' (two-pass)' : ' (single pass)'}`
     )
     if (!twoPass) notes.push('size target: encoder does not support two-pass, using ABR')
-    options_ = options
   } else if (sizeTargetMb != null && sizeTargetMb > 0) {
     notes.push('size target ignored: needs a video stream, a duration and no remux')
   }
 
   // --- maps -----------------------------------------------------------------
   const keepCover = isAudioOnly && media?.coverArt != null && COVER_CONTAINERS.has(target.container)
+  const audioMapsSelected = isAudioOnly ? [audioMap(media)] : audioMaps(media, mappedAudioTracks)
+  const subtitleKind =
+    !trim.applied && !options.remux && options.keepSubtitles ? subtitleSupport(target) : 'none'
+  const subtitleStreams =
+    media && subtitleKind !== 'none' && !isAudioOnly
+      ? media.streams.filter(
+          (stream) =>
+            stream.type === 'subtitle' &&
+            (subtitleKind === 'copy' || isTextSubtitleCodec(stream.codec))
+        )
+      : []
+  if (
+    media &&
+    options.keepSubtitles &&
+    subtitleKind === 'text' &&
+    subtitleStreams.length < media.subtitleCount
+  ) {
+    notes.push('subtitles: image-based tracks cannot be stored in this container and were dropped')
+  }
+  const subtitleMapsSelected = subtitleStreams.map((stream) => `0:${stream.index}`)
   const maps = isAudioOnly
-    ? [audioMap(media), ...(keepCover && media?.coverArt ? [`0:${media.coverArt.index}`] : [])]
-    : [videoMap(media), audioMap(media)]
+    ? [...audioMapsSelected, ...(keepCover && media?.coverArt ? [`0:${media.coverArt.index}`] : [])]
+    : [videoMap(media), ...audioMapsSelected, ...subtitleMapsSelected]
   const mapArgs = maps.flatMap((value) => ['-map', value])
+  const shouldNormalizeAudio =
+    !options.remux &&
+    options.normalizeAudio &&
+    audioEncoder !== null &&
+    audioMapsSelected.length > 0
 
   // --- sections -------------------------------------------------------------
   const videoSection: string[] = []
   const audioSection: string[] = []
+  const subtitleSection: string[] = []
   const tail: string[] = []
   const bodyArgs: string[] = []
   const oddSized =
     media?.video != null &&
     ((media.video.width ?? 0) % 2 !== 0 || (media.video.height ?? 0) % 2 !== 0)
-  const filters = buildFilters(target, options_, accel, oddSized)
+  const filters = buildFilters(
+    target,
+    options.remux ? { ...options, rotate: 0 } : options,
+    accel,
+    oddSized
+  )
 
   /** Video side of the command for one pass (2 = final pass). */
   const videoPart = (pass: 0 | 1 | 2): string[] => {
@@ -491,16 +583,32 @@ export function buildPlan(req: PlanRequest): Plan {
   } else if (isAudioOnly) {
     bodyArgs.push(...mapArgs, '-sn', '-dn')
     videoSection.push(...videoPart(0))
-    if (audioEncoder) audioSection.push(...audioArgs(audioEncoder, sizedQuality))
+    if (audioEncoder) {
+      if (shouldNormalizeAudio) audioSection.push('-af', loudnessFilter(media))
+      audioSection.push(...audioArgs(audioEncoder, sizedQuality))
+    }
   } else {
-    bodyArgs.push(...mapArgs, '-sn', '-dn')
+    bodyArgs.push(...mapArgs, ...(subtitleMapsSelected.length === 0 ? ['-sn'] : []), '-dn')
     videoSection.push(...videoPart(rate.pass))
-    if (audioEncoder && (!media || media.audio)) {
+    if (audioEncoder && (!media || media.audio || audioMapsSelected.length > 0)) {
+      if (shouldNormalizeAudio) audioSection.push('-af', loudnessFilter(media))
       audioSection.push(...audioArgs(audioEncoder, sizedQuality))
     } else if (!audioEncoder) {
       audioSection.push('-an')
     }
   }
+
+  if (subtitleMapsSelected.length > 0) {
+    const encoder = subtitleEncoder(target)
+    if (encoder) subtitleSection.push('-c:s', encoder)
+  }
+
+  if (shouldNormalizeAudio) {
+    notes.push('audio: loudness normalized to -16 LUFS, true peak -1.5 dBTP')
+  }
+  // Global metadata and chapters are copied by FFmpeg's defaults. A trimmed
+  // timeline makes chapter timestamps misleading, so only then are they dropped.
+  if (trim.applied) tail.push('-map_chapters', '-1')
 
   if (FASTSTART_CONTAINERS.has(target.container)) tail.push('-movflags', '+faststart')
   if (target.family === 'gif') tail.push('-loop', '0')
@@ -512,6 +620,7 @@ export function buildPlan(req: PlanRequest): Plan {
     ...bodyArgs,
     ...videoSection,
     ...audioSection,
+    ...subtitleSection,
     ...tail,
     '-f',
     target.container,

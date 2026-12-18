@@ -23,6 +23,124 @@ export function hasAudioStream(kind: JobKind): boolean {
   return kind === 'video' || kind === 'audio'
 }
 
+/** Containers that reliably carry more than one audio stream in the UI targets. */
+const MULTI_AUDIO_CONTAINERS = new Set(['mp4', 'mov', 'matroska', 'webm', 'mpegts'])
+
+/** Containers where subtitle streams can be copied without conversion. */
+const SUBTITLE_COPY_CONTAINERS = new Set(['matroska'])
+
+/** Containers where text subtitles are converted to a supported text format. */
+const SUBTITLE_TEXT_CONTAINERS = new Set(['mp4', 'mov', 'webm'])
+
+/** Text subtitle codecs that can be converted to mov_text or WebVTT. */
+const TEXT_SUBTITLE_CODECS = new Set(['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text'])
+
+/** True when the target can carry more than one audio stream. */
+export function supportsMultipleAudioTracks(target: OutputTarget): boolean {
+  return (
+    target.group === 'video' &&
+    target.audioEncoder !== null &&
+    MULTI_AUDIO_CONTAINERS.has(target.container)
+  )
+}
+
+/** How the target handles subtitles: not at all, copy as-is, or convert text. */
+export function subtitleSupport(target: OutputTarget): 'none' | 'copy' | 'text' {
+  if (target.group !== 'video') return 'none'
+  if (SUBTITLE_COPY_CONTAINERS.has(target.container)) return 'copy'
+  if (SUBTITLE_TEXT_CONTAINERS.has(target.container)) return 'text'
+  return 'none'
+}
+
+/** Encoder name passed to `-c:s` for the target, or null when unsupported. */
+export function subtitleEncoder(target: OutputTarget): string | null {
+  if (target.container === 'matroska') return 'copy'
+  if (target.container === 'mp4' || target.container === 'mov') return 'mov_text'
+  if (target.container === 'webm') return 'webvtt'
+  return null
+}
+
+/** Codecs that can be converted to the text subtitle output the target supports. */
+export function isTextSubtitleCodec(codec: string): boolean {
+  return TEXT_SUBTITLE_CODECS.has(codec.toLowerCase())
+}
+
+function finiteNonNegative(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+}
+
+/**
+ * Fill defaults for newly added conversion options and drop combinations the target
+ * cannot honour. The plan also calls this so restored or hand-edited options remain
+ * safe.
+ */
+export function normalizeConvertOptions(
+  options: ConvertOptions,
+  target: OutputTarget
+): ConvertOptions {
+  const next: ConvertOptions = {
+    ...options,
+    audioTracks: options.audioTracks === 'all' ? 'all' : 'first',
+    keepSubtitles: options.keepSubtitles === true,
+    trimStartSec: finiteNonNegative(options.trimStartSec),
+    trimEndSec: finiteNonNegative(options.trimEndSec),
+    normalizeAudio: options.normalizeAudio === true,
+    rotate:
+      options.rotate === 90 || options.rotate === 180 || options.rotate === 270 ? options.rotate : 0
+  }
+
+  if (!supportsMultipleAudioTracks(target)) next.audioTracks = 'first'
+  if (target.group !== 'video' || target.videoEncoder === null) next.rotate = 0
+  if (target.audioEncoder === null) next.normalizeAudio = false
+  if (subtitleSupport(target) === 'none' || target.group !== 'video') next.keepSubtitles = false
+
+  return next
+}
+
+export interface TrimWindow {
+  /** Seconds removed from the beginning of the source. */
+  startSec: number
+  /** Trimmed duration in seconds, or null when the source duration is unknown. */
+  durationSec: number | null
+  /** True when at least one side of the range was actually trimmed. */
+  applied: boolean
+}
+
+/** Resolve the effective trim range, ignoring ranges that are empty or invalid. */
+export function trimWindow(
+  sourceDurationSec: number,
+  options: Pick<ConvertOptions, 'trimStartSec' | 'trimEndSec'>
+): TrimWindow {
+  const total = Number.isFinite(sourceDurationSec) && sourceDurationSec > 0 ? sourceDurationSec : 0
+  const requestedStart = finiteNonNegative(options.trimStartSec) ?? 0
+  let start = total > 0 ? Math.min(requestedStart, total) : requestedStart
+  const requestedEnd = finiteNonNegative(options.trimEndSec)
+  let end = requestedEnd ?? (total > 0 ? total : null)
+  if (end !== null && total > 0) end = Math.min(end, total)
+
+  if (end !== null && end <= start) {
+    return { startSec: 0, durationSec: total > 0 ? total : null, applied: false }
+  }
+
+  const applied =
+    start > 0.0005 ||
+    (end !== null && total > 0 && end < total - 0.0005) ||
+    (end !== null && total === 0)
+
+  if (!applied) return { startSec: 0, durationSec: total > 0 ? total : null, applied: false }
+
+  const durationSec = end !== null ? Math.max(0, end - start) : total > 0 ? total - start : null
+  if (start < 0.0005) start = 0
+  return { startSec: start, durationSec, applied: true }
+}
+
+/** Duration used for progress, ETA and target-size bitrate maths. */
+export function effectiveDuration(sourceDurationSec: number, options: ConvertOptions): number {
+  const trim = trimWindow(sourceDurationSec, options)
+  if (trim.applied && trim.durationSec !== null) return trim.durationSec
+  return sourceDurationSec > 0 ? sourceDurationSec : 0
+}
+
 const DEFAULT_VIDEO_TARGET = 'mp4-h264'
 const DEFAULT_AUDIO_TARGET = 'mp3'
 
@@ -59,7 +177,17 @@ export function adaptOptions(
   const current = targets.find((target) => target.id === options.targetId)
   if (!isTargetCompatible(current, kind)) next.targetId = defaultTargetId(targets, kind)
   if (kind === 'audio') next.resolution = 'source'
-  return next
+  const selected = targets.find((target) => target.id === next.targetId)
+  const normalized = selected ? normalizeConvertOptions(next, selected) : next
+  if (!hasAudioStream(kind)) {
+    normalized.audioTracks = 'first'
+    normalized.normalizeAudio = false
+  }
+  if (!hasVideoStream(kind)) {
+    normalized.keepSubtitles = false
+    normalized.rotate = 0
+  }
+  return normalized
 }
 
 /** Targets offered when several files are selected together. */

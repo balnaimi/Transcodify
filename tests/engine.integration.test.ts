@@ -1,5 +1,5 @@
 import { spawnSync } from 'child_process'
-import { existsSync, mkdirSync, rmSync } from 'fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { readCapabilities } from '../src/main/ffmpeg/capabilities'
@@ -24,7 +24,13 @@ const options: ConvertOptions = {
   quality: 'small',
   resolution: '360',
   hardware: 'cpu',
-  remux: false
+  remux: false,
+  audioTracks: 'first',
+  keepSubtitles: false,
+  trimStartSec: null,
+  trimEndSec: null,
+  normalizeAudio: false,
+  rotate: 0
 }
 
 describe.skipIf(!engineAvailable)('bundled engine integration', () => {
@@ -200,5 +206,147 @@ describe.skipIf(!engineAvailable)('bundled engine integration', () => {
     const converted = await probeFile(FFPROBE, output)
     expect(converted.audio).not.toBeNull()
     expect(converted.coverArt?.attachedPic).toBe(true)
+  }, 120000)
+
+  it('preserves extra audio tracks and subtitles, and honours trim and rotation', async () => {
+    mkdirSync(TMP, { recursive: true })
+    const subtitleFile = join(TMP, 'fidelity.srt')
+    writeFileSync(
+      subtitleFile,
+      '1\n00:00:00,000 --> 00:00:01,500\nHello from the test\n\n2\n00:00:01,500 --> 00:00:02,000\nSecond line\n',
+      'utf8'
+    )
+    const input = join(TMP, 'fidelity.mkv')
+    const sourceResult = spawnSync(
+      FFMPEG,
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x240:rate=25:duration=2',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=2',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=660:duration=2',
+        '-i',
+        subtitleFile,
+        '-map',
+        '0:v',
+        '-map',
+        '1:a',
+        '-map',
+        '2:a',
+        '-map',
+        '3:s',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'ultrafast',
+        '-c:a',
+        'aac',
+        '-c:s',
+        'srt',
+        '-y',
+        input
+      ],
+      { encoding: 'utf8' }
+    )
+    expect(sourceResult.status).toBe(0)
+
+    const caps = await readCapabilities(FFMPEG)
+    const engine = {
+      available: true,
+      source: 'bundled' as const,
+      ffmpegPath: FFMPEG,
+      ffprobePath: FFPROBE,
+      version: caps.version,
+      videoEncoders: caps.videoEncoders,
+      audioEncoders: caps.audioEncoders,
+      muxers: caps.muxers,
+      hardware: { vaapiDevice: null, hwaccels: caps.hwaccels, accelerators: [], detectedAt: 0 },
+      error: null
+    }
+    const media = await probeFile(FFPROBE, input)
+    expect(media.streams.filter((stream) => stream.type === 'audio')).toHaveLength(2)
+    expect(media.streams.filter((stream) => stream.type === 'subtitle')).toHaveLength(1)
+
+    const target = findTarget(engine, 'mp4-h264')!
+    const output = join(TMP, 'fidelity.mp4')
+    const fullPlan = buildPlan({
+      inputPath: input,
+      outputPath: output,
+      media,
+      target,
+      options: {
+        ...options,
+        targetId: 'mp4-h264',
+        resolution: 'source',
+        audioTracks: 'all',
+        keepSubtitles: true,
+        normalizeAudio: true
+      },
+      engine
+    })
+    const fullResult = spawnSync(FFMPEG, fullPlan.args, { encoding: 'utf8' })
+    expect(fullResult.status).toBe(0)
+    const converted = await probeFile(FFPROBE, output)
+    expect(converted.streams.filter((stream) => stream.type === 'audio')).toHaveLength(2)
+    const subtitles = converted.streams.filter((stream) => stream.type === 'subtitle')
+    expect(subtitles).toHaveLength(1)
+    expect(subtitles[0].codec).toBe('mov_text')
+
+    const trimmedOutput = join(TMP, 'fidelity-trimmed.mp4')
+    const trimPlan = buildPlan({
+      inputPath: input,
+      outputPath: trimmedOutput,
+      media,
+      target,
+      options: {
+        ...options,
+        targetId: 'mp4-h264',
+        resolution: 'source',
+        audioTracks: 'all',
+        keepSubtitles: false,
+        normalizeAudio: false,
+        trimStartSec: 0.5,
+        trimEndSec: 1.5
+      },
+      engine
+    })
+    const trimResult = spawnSync(FFMPEG, trimPlan.args, { encoding: 'utf8' })
+    expect(trimResult.status).toBe(0)
+    const trimmed = await probeDuration(FFPROBE, trimmedOutput)
+    expect(trimmed).toBeGreaterThan(0.8)
+    expect(trimmed).toBeLessThan(1.3)
+
+    const rotatedOutput = join(TMP, 'fidelity-rotated.mp4')
+    const rotatePlan = buildPlan({
+      inputPath: input,
+      outputPath: rotatedOutput,
+      media,
+      target,
+      options: {
+        ...options,
+        targetId: 'mp4-h264',
+        resolution: 'source',
+        audioTracks: 'first',
+        keepSubtitles: false,
+        normalizeAudio: false,
+        rotate: 90
+      },
+      engine
+    })
+    const rotateResult = spawnSync(FFMPEG, rotatePlan.args, { encoding: 'utf8' })
+    expect(rotateResult.status).toBe(0)
+    const rotated = await probeFile(FFPROBE, rotatedOutput)
+    expect(rotated.video?.width).toBe(240)
+    expect(rotated.video?.height).toBe(320)
   }, 120000)
 })

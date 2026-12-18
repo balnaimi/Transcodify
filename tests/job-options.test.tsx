@@ -35,7 +35,13 @@ const OPTIONS: ConvertOptions = {
   quality: 'balanced',
   resolution: 'source',
   hardware: 'auto',
-  remux: false
+  remux: false,
+  audioTracks: 'first',
+  keepSubtitles: false,
+  trimStartSec: null,
+  trimEndSec: null,
+  normalizeAudio: false,
+  rotate: 0
 }
 
 function renderPanel(kinds: JobKind[], options: Partial<ConvertOptions> = {}) {
@@ -94,6 +100,31 @@ describe('JobOptionsPanel', () => {
     renderPanel(['audio', 'video'])
     const select = screen.getByLabelText(/Format/) as HTMLSelectElement
     expect(select.disabled).toBe(true)
+  })
+
+  it('offers track, subtitle and trim controls for video files', () => {
+    renderPanel(['video'], { targetId: 'mp4-h264' })
+    expect(screen.getByLabelText(/Audio tracks/)).toBeTruthy()
+    expect(screen.getByLabelText(/Subtitles/)).toBeTruthy()
+    expect(screen.getByLabelText(/Rotate/)).toBeTruthy()
+    expect(screen.getByLabelText(/Trim start/)).toBeTruthy()
+    expect(screen.getByLabelText(/Trim end/)).toBeTruthy()
+    expect(screen.getByLabelText(/Normalize loudness/)).toBeTruthy()
+  })
+
+  it('disables track controls that remux mode cannot honour', () => {
+    renderPanel(['video'], { targetId: 'mp4-h264', remux: true })
+    expect((screen.getByLabelText(/Audio tracks/) as HTMLSelectElement).disabled).toBe(true)
+    expect((screen.getByLabelText(/Subtitles/) as HTMLSelectElement).disabled).toBe(true)
+    expect((screen.getByLabelText(/Rotate/) as HTMLSelectElement).disabled).toBe(true)
+    expect((screen.getByLabelText(/Normalize loudness/) as HTMLInputElement).disabled).toBe(true)
+  })
+
+  it('hides audio and subtitle fields that do not apply to audio-only files', () => {
+    renderPanel(['audio'], { targetId: 'mp3' })
+    expect(screen.queryByLabelText(/Audio tracks/)).toBeNull()
+    expect(screen.queryByLabelText(/Subtitles/)).toBeNull()
+    expect(screen.getByLabelText(/Normalize loudness/)).toBeTruthy()
   })
 
   it('offers everything when there is nothing to constrain', () => {
