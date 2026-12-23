@@ -18,6 +18,8 @@ extraResources:
     to: LICENSE
   - from: THIRD-PARTY.md
     to: THIRD-PARTY.md
+  - from: NOTICE
+    to: NOTICE
   # Bundled FFmpeg engine (staged by scripts/fetch-ffmpeg.mjs, gitignored).
   - from: build/ffmpeg
     to: ffmpeg
