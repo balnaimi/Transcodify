@@ -14,6 +14,10 @@ npmRebuild: false
 extraResources:
   - from: build/icon.png
     to: icon.png
+  - from: LICENSE
+    to: LICENSE
+  - from: THIRD-PARTY.md
+    to: THIRD-PARTY.md
   # Bundled FFmpeg engine (staged by scripts/fetch-ffmpeg.mjs, gitignored).
   - from: build/ffmpeg
     to: ffmpeg

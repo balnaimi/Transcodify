@@ -23,7 +23,7 @@
     "lede": "Transcodify is a calm, fast audio and video converter for Linux. It ships with FFmpeg, runs entirely on your machine, and never asks you to create an account.",
     "download": "Download for Linux",
     "source": "View the source",
-    "note": "AppImage · English and Arabic · CC BY-NC-SA 4.0",
+    "note": "AppImage · English and Arabic · GPL-3.0-or-later",
     "chipLocal": "No uploads",
     "chipHardware": "Hardware aware",
     "imageAlt": "The Transcodify conversion queue with a preflight size and time estimate"
@@ -115,6 +115,6 @@
     "license": "License",
     "thirdParty": "Third-party notices",
     "copyright": "© 2026 Transcodify. Built by balnaimi with FFmpeg, Electron, and React.",
-    "licenseNote": "Source available under CC BY-NC-SA 4.0."
+    "licenseNote": "Free software under GPL-3.0-or-later."
   }
 }

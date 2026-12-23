@@ -318,7 +318,7 @@
     "language": "لغة الواجهة",
     "theme": "السمة",
     "aboutDescription": "محوّل وسائط خاص يعمل دون اتصال، بُني باستخدام FFmpeg وElectron وReact.",
-    "aboutLicense": "مرخّص بموجب CC BY-NC-SA 4.0.",
+    "aboutLicense": "مرخّص بموجب GPL-3.0-or-later.",
     "website": "الموقع",
     "repository": "الشيفرة المصدرية",
     "releases": "الإصدارات",

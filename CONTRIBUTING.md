@@ -60,4 +60,4 @@ Use the issue templates. For security reports, follow [`SECURITY.md`](SECURITY.m
 opening a public issue.
 
 By contributing, you agree that your contribution is licensed under the project license
-(CC BY-NC-SA 4.0).
+(GPL-3.0-or-later).

@@ -158,7 +158,10 @@ Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) 
 
 ## License
 
-Transcodify is source-available under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/):
-non-commercial use with attribution and share-alike. The bundled FFmpeg engine is licensed under
-the GPL; see [`THIRD-PARTY.md`](THIRD-PARTY.md) for licenses, attribution, and the full component
-list.
+Transcodify is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. The full license text is in [`LICENSE`](LICENSE);
+the AppImage also ships it and [`THIRD-PARTY.md`](THIRD-PARTY.md) under its `resources` folder.
+
+The bundled FFmpeg engine is licensed under the GPL; see [`THIRD-PARTY.md`](THIRD-PARTY.md) for
+licenses, attribution, and the full component list.

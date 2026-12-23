@@ -23,7 +23,7 @@
     "lede": "Transcodify محوّل صوت وفيديو هادئ وسريع للينكس. يتضمن محرك FFmpeg، ويعمل بالكامل على جهازك، ولا يطلب منك إنشاء حساب أبدًا.",
     "download": "التنزيل للينكس",
     "source": "عرض الشيفرة المصدرية",
-    "note": "AppImage · الإنجليزية والعربية · CC BY-NC-SA 4.0",
+    "note": "AppImage · الإنجليزية والعربية · GPL-3.0-or-later",
     "chipLocal": "بلا رفع",
     "chipHardware": "يدعم التسريع العتادي",
     "imageAlt": "قائمة التحويل في Transcodify مع تقدير مسبق للحجم والوقت"
@@ -115,6 +115,6 @@
     "license": "الترخيص",
     "thirdParty": "إشعارات الأطراف الثالثة",
     "copyright": "© 2026 Transcodify. بناه balnaimi باستخدام FFmpeg وElectron وReact.",
-    "licenseNote": "الشيفرة متاحة بموجب CC BY-NC-SA 4.0."
+    "licenseNote": "برمجية حرة بموجب GPL-3.0-or-later."
   }
 }

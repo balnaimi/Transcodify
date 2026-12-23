@@ -318,7 +318,7 @@
     "language": "Interface language",
     "theme": "Theme",
     "aboutDescription": "A private, offline media converter built with FFmpeg, Electron, and React.",
-    "aboutLicense": "Released under CC BY-NC-SA 4.0.",
+    "aboutLicense": "Released under GPL-3.0-or-later.",
     "website": "Website",
     "repository": "Source code",
     "releases": "Releases",

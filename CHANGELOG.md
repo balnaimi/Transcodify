@@ -13,6 +13,15 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-23
+
+### Changed
+
+- Relicensed Transcodify under GPL-3.0-or-later, matching the GPLv3-based FFmpeg engine. Updated
+  the license text, package and citation metadata, in-app About text, README, contributor guide,
+  third-party notices, and website copy and links. The AppImage now includes `LICENSE` and
+  `THIRD-PARTY.md` under its `resources` folder. No conversion behavior changed.
+
 ## [1.4.0] - 2026-12-19
 
 ### Added

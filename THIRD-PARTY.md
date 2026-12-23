@@ -1,6 +1,6 @@
 # Third-party notices
 
-Transcodify itself is licensed under **CC BY-NC-SA 4.0** (see [`LICENSE`](LICENSE)). It bundles
+Transcodify itself is licensed under **GPL-3.0-or-later** (see [`LICENSE`](LICENSE)). It bundles
 and uses the following third-party components, which keep their own licenses.
 
 ## Bundled FFmpeg engine
@@ -13,8 +13,8 @@ and uses the following third-party components, which keep their own licenses.
 - The engine ships unmodified inside the AppImage under `resources/ffmpeg`, together with its
   license texts. Corresponding source code is available from <https://ffmpeg.org/download.html>
   and <https://github.com/FFmpeg-Builds/FFmpeg-Builds>.
-- The application invokes FFmpeg as a separate process; the application itself remains under its
-  own non-commercial share-alike license.
+- The application invokes FFmpeg as a separate process and is itself licensed under
+  GPL-3.0-or-later.
 
 ## Runtime and libraries
 

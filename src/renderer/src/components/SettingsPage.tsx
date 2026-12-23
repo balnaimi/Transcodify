@@ -34,7 +34,7 @@ const PROJECT = {
   releases: 'https://github.com/balnaimi/Transcodify/releases',
   issues: 'https://github.com/balnaimi/Transcodify/issues',
   security: 'https://github.com/balnaimi/Transcodify/security/policy',
-  license: 'https://creativecommons.org/licenses/by-nc-sa/4.0/'
+  license: 'https://www.gnu.org/licenses/gpl-3.0.html'
 }
 
 export default function SettingsPage({
