@@ -73,6 +73,15 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 2800)
   }, [])
 
+  const checkUpdates = useCallback(async (): Promise<UpdateInfo> => {
+    const info = await window.api.checkForUpdates()
+    if (info.hasUpdate) {
+      setUpdate(info)
+      setUpdateDismissed(false)
+    }
+    return info
+  }, [])
+
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 })
   }, [page])
@@ -87,18 +96,13 @@ export default function App() {
     const offEngine = window.api.onEngineUpdated(() => {
       void refresh()
     })
-    window.api
-      .checkForUpdates()
-      .then((info) => {
-        if (info.hasUpdate) setUpdate(info)
-      })
-      .catch(() => undefined)
+    void checkUpdates().catch(() => undefined)
 
     return () => {
       offQueue()
       offEngine()
     }
-  }, [refresh])
+  }, [refresh, checkUpdates])
 
   if (!state) {
     return (
@@ -146,6 +150,7 @@ export default function App() {
             theme={theme}
             onChangeTheme={setTheme}
             onChangeLanguage={changeLanguage}
+            onCheckUpdates={checkUpdates}
           />
         )}
       </main>

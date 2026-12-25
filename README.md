@@ -59,6 +59,9 @@ into a control panel.
   encodes in two passes to stay under the limit.
 - **Compare before you commit.** A built-in player switches between original and result, plays them
   side by side, and measures quality with VMAF.
+- **In-app update checks.** Transcodify checks GitHub Releases on startup and from Settings → About.
+  When an update is available, the update panel downloads the AppImage into Downloads and verifies
+  the published SHA-256 when present.
 - **A visible command line.** Every job shows the exact FFmpeg command with a copy button.
 - **A built-in user guide.** The Guide tab walks through the whole workflow in English and Arabic:
   file setup, formats and video options, tracks, subtitles and edits, queue controls, comparison,

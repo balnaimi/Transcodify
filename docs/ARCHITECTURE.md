@@ -70,8 +70,8 @@ failure falls back to software encoding.
 
 Settings, the persisted queue, the engine cache, and preview clips live under Electron's
 `userData` folder. No conversion data leaves the machine. The only application network request is
-the optional release check, and the updater verifies downloaded assets against the published
-SHA-256 before reporting success.
+the release check, which runs at startup and from Settings. The updater downloads the new AppImage
+and verifies it against the published SHA-256 before reporting success.
 
 ## Interface and localization
 
@@ -90,7 +90,9 @@ SHA-256 before reporting success.
 - Pushing a `v*` tag triggers `.github/workflows/release.yml`: it fetches the pinned engine,
   packages an AppImage, writes a SHA-256 file, and publishes the assets through GitHub Releases.
 - In the app, release metadata comes from the GitHub Releases API. The latest non-prerelease
-  release is selected, preferring the `.AppImage` asset over checksum and metadata files.
+  release is selected, preferring the `.AppImage` asset over checksum and metadata files. The app
+  checks on startup and Settings offers a manual check; the update dock downloads and verifies the
+  AppImage into the user's Downloads folder.
 - `.github/workflows/pages.yml` publishes the static site in `site/` to GitHub Pages.
 
 ## Site

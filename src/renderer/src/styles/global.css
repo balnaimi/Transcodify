@@ -1987,6 +1987,57 @@ svg {
   line-height: 1.55;
 }
 
+.update-check {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.update-check-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.update-check-row .btn {
+  flex-shrink: 0;
+}
+
+.update-check-status {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.update-check-status svg {
+  margin-top: 1px;
+}
+
+.update-check-status.is-current {
+  color: var(--success);
+}
+
+.update-check-status.is-available {
+  color: var(--link);
+}
+
+.update-check-status.is-error {
+  color: var(--warning);
+}
+
+.update-check .hint {
+  line-height: 1.55;
+}
+
 .about-version {
   display: flex;
   align-items: center;

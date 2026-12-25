@@ -6,10 +6,12 @@ import type {
   HardwareMode,
   Language,
   Settings,
-  ThemePreference
+  ThemePreference,
+  UpdateInfo
 } from '../../../shared/types'
 import { Icon, type IconName } from '../icons'
 import OutputLocationControl from './OutputLocationControl'
+import UpdateCheck from './UpdateCheck'
 import Toggle from './Toggle'
 
 interface Props {
@@ -19,6 +21,7 @@ interface Props {
   theme: ThemePreference
   onChangeTheme: (theme: ThemePreference) => void
   onChangeLanguage: (language: Language) => Promise<void> | void
+  onCheckUpdates: () => Promise<UpdateInfo>
 }
 
 const CONCURRENCY_CHOICES = [1, 2, 3, 4, 6, 8]
@@ -43,7 +46,8 @@ export default function SettingsPage({
   notify,
   theme,
   onChangeTheme,
-  onChangeLanguage
+  onChangeLanguage,
+  onCheckUpdates
 }: Props) {
   const { t } = useTranslation()
   const { settings, engine } = state
@@ -394,6 +398,8 @@ export default function SettingsPage({
             <span className="version-badge">{version}</span>
             <span>{t('settings.aboutLicense')}</span>
           </div>
+
+          <UpdateCheck onCheck={onCheckUpdates} />
 
           <div className="link-grid">
             <button

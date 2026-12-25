@@ -57,7 +57,7 @@
     "guideTitle": "The manual is built in",
     "guideBody": "Open the Guide tab for a practical, bilingual walkthrough of formats, tracks, queue controls, settings, and troubleshooting. It works offline.",
     "privacyTitle": "Private by architecture",
-    "privacyBody": "No cloud, no accounts, no telemetry. Network access is limited to the optional update check against GitHub Releases.",
+    "privacyBody": "No cloud, no accounts, no telemetry. Network access is limited to the update check against GitHub Releases; checks run at startup and from Settings, and downloads are verified against the published SHA-256.",
     "privacyStamp": "Your files stay here."
   },
   "workflow": {
@@ -91,7 +91,7 @@
     "lede": "Get Transcodify for Linux x64 as a single AppImage. No installer, no background service, no account.",
     "button": "Download AppImage",
     "releases": "All releases",
-    "note": "Requires a modern Linux desktop on x64. A .sha256 file is published next to every release.",
+    "note": "Requires a modern Linux desktop on x64. A .sha256 file is published next to every release; the app can check for and download updates from Settings.",
     "latest": "Latest release",
     "releaseLink": "Open on GitHub",
     "community": "Found a bug or have an idea?",

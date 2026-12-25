@@ -366,7 +366,13 @@
     "openFolder": "Open folder",
     "showFile": "Show file",
     "retry": "Try again",
-    "installHint": "Replace the current app file with the downloaded one and start it again."
+    "installHint": "Replace the current app file with the downloaded one and start it again.",
+    "check": "Check for updates",
+    "checking": "Checking...",
+    "upToDate": "You're using the latest version.",
+    "availableVersion": "Update {{version}} is available.",
+    "checkFailed": "Couldn't check for updates. Check your connection and try again.",
+    "autoHint": "The app also checks for updates when it starts."
   },
   "notifications": {
     "finishedTitle": "Conversion finished",
@@ -479,7 +485,7 @@
     "privacyLocalTerm": "Local processing",
     "privacyLocalBody": "Files are read and written on this machine. No account is required, and there is no telemetry or remote processing.",
     "privacyUpdatesTerm": "Updates",
-    "privacyUpdatesBody": "The app checks GitHub releases for updates. An update can be downloaded in the app and is verified against the published SHA-256 when one exists; then replace the current AppImage with the downloaded file.",
+    "privacyUpdatesBody": "The app checks GitHub Releases for updates on startup, and Settings → About has a Check for updates button. When an update is found, the update panel downloads its AppImage into Downloads and verifies the published SHA-256 when one exists; then replace the current AppImage with the downloaded file.",
     "privacyLicenseTerm": "License and source",
     "privacyLicenseBody": "Transcodify is free software under GPL-3.0-or-later. The Settings page links to the source code, releases, license, security policy, and issue tracker."
   }

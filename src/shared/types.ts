@@ -354,4 +354,6 @@ export interface UpdateInfo {
   name: string
   url: string
   sourceUrl: string
+  /** Set when the release list could not be read (network or HTTP failure). */
+  error: string | null
 }

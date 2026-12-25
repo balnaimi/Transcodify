@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import type { UpdateDownloadResult, UpdateInfo, UpdateProgress } from '../shared/types'
-import { compareVersions, latestReleaseInfo } from './version'
 import { cancelDownload, downloadAsset, isDownloadRunning } from './update-download'
+import { fetchLatestUpdate } from './update-check'
 
 // Overridable so the update flow can be exercised against a local server.
 export const UPDATE_API = process.env['TRANSCODIFY_UPDATE_API'] ?? 'https://api.github.com'
@@ -33,43 +33,6 @@ export function downloadUpdate(
 
 export { cancelDownload, isDownloadRunning }
 
-export async function checkForUpdates(): Promise<UpdateInfo> {
-  const currentVersion = app.getVersion()
-  const empty: UpdateInfo = {
-    currentVersion,
-    latestVersion: currentVersion,
-    hasUpdate: false,
-    name: '',
-    url: '',
-    sourceUrl: ''
-  }
-
-  try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 8000)
-    const res = await fetch(`${UPDATE_API}/repos/${UPDATE_REPO}/releases?per_page=30`, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': `Transcodify/${currentVersion}`
-      },
-      signal: controller.signal
-    })
-    clearTimeout(timer)
-
-    if (!res.ok) return empty
-    const releases = (await res.json()) as unknown[]
-    const latest = latestReleaseInfo(releases)
-    if (!latest) return empty
-
-    return {
-      currentVersion,
-      latestVersion: latest.tag,
-      hasUpdate: compareVersions(latest.tag, currentVersion) > 0,
-      name: latest.name,
-      url: latest.url,
-      sourceUrl: latest.sourceUrl
-    }
-  } catch {
-    return empty
-  }
+export function checkForUpdates(): Promise<UpdateInfo> {
+  return fetchLatestUpdate(app.getVersion(), UPDATE_API, UPDATE_REPO)
 }

@@ -13,6 +13,21 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-25
+
+### Added
+
+- A manual Check for updates control in Settings → About, with checking, up-to-date, update
+  available, and failure states. When a newer release is found, the existing update panel lets
+  the user download it in the app with progress, cancellation, and checksum verification.
+- Structured release-check errors so a failed update check is shown as a failure instead of being
+  reported as up to date.
+
+### Changed
+
+- The in-app guide now explains automatic startup checks and the manual check in Settings.
+- The website explains that updates can be checked and downloaded from the app.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added
