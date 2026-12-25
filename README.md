@@ -60,6 +60,10 @@ into a control panel.
 - **Compare before you commit.** A built-in player switches between original and result, plays them
   side by side, and measures quality with VMAF.
 - **A visible command line.** Every job shows the exact FFmpeg command with a copy button.
+- **A built-in user guide.** The Guide tab walks through the whole workflow in English and Arabic:
+  file setup, formats and video options, tracks, subtitles and edits, queue controls, comparison,
+  settings, troubleshooting, and privacy. It works offline and links straight to the converter and
+  settings.
 - **English by default, Arabic when you want it.** The English interface is the default. The
   complete Arabic interface is a standalone JSON resource in simple Modern Standard Arabic, with
   full right-to-left layout.

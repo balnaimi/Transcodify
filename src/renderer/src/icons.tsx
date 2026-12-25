@@ -18,6 +18,7 @@ export type IconName =
   | 'shield'
   | 'check'
   | 'info'
+  | 'book'
   | 'folder'
   | 'chevron'
   | 'eye'
@@ -234,6 +235,12 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M12 14 8.5 8.5" />
       <path d="M3.5 18a9 9 0 1 1 17 0" />
       <circle cx="12" cy="14" r="1.6" />
+    </>
+  ),
+  book: (
+    <>
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
     </>
   ),
   sliders: (

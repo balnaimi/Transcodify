@@ -1,6 +1,6 @@
 {
   "name": "transcodify",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "A calm, private, offline audio and video converter powered by FFmpeg.",
   "desktopName": "io.github.balnaimi.transcodify",
   "main": "./out/main/index.js",

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Language, ThemePreference } from '../../../shared/types'
-import { Icon } from '../icons'
+import { Icon, type IconName } from '../icons'
 import { BrandMark } from './Brand'
 
-export type Page = 'convert' | 'settings'
+export type Page = 'convert' | 'guide' | 'settings'
 
 interface Props {
   page: Page
@@ -19,6 +19,12 @@ const THEMES: Array<{ value: ThemePreference; icon: 'monitor' | 'sun' | 'moon'; 
   { value: 'system', icon: 'monitor', label: 'nav.themeSystem' },
   { value: 'light', icon: 'sun', label: 'nav.themeLight' },
   { value: 'dark', icon: 'moon', label: 'nav.themeDark' }
+]
+
+const NAV_ITEMS: Array<{ page: Page; icon: IconName; label: string }> = [
+  { page: 'convert', icon: 'convert', label: 'nav.convert' },
+  { page: 'guide', icon: 'book', label: 'nav.guide' },
+  { page: 'settings', icon: 'settings', label: 'nav.settings' }
 ]
 
 export default function Topbar({
@@ -42,27 +48,20 @@ export default function Topbar({
         </div>
       </div>
 
-      <nav className="topnav" aria-label={t('nav.convert')}>
-        <button
-          type="button"
-          className={'topnav-item' + (page === 'convert' ? ' is-active' : '')}
-          aria-current={page === 'convert' ? 'page' : undefined}
-          data-nav="convert"
-          onClick={() => onNavigate('convert')}
-        >
-          <Icon name="convert" size={17} />
-          <span>{t('nav.convert')}</span>
-        </button>
-        <button
-          type="button"
-          className={'topnav-item' + (page === 'settings' ? ' is-active' : '')}
-          aria-current={page === 'settings' ? 'page' : undefined}
-          data-nav="settings"
-          onClick={() => onNavigate('settings')}
-        >
-          <Icon name="settings" size={17} />
-          <span>{t('nav.settings')}</span>
-        </button>
+      <nav className="topnav" aria-label={t('nav.primary')}>
+        {NAV_ITEMS.map((item) => (
+          <button
+            key={item.page}
+            type="button"
+            className={'topnav-item' + (page === item.page ? ' is-active' : '')}
+            aria-current={page === item.page ? 'page' : undefined}
+            data-nav={item.page}
+            onClick={() => onNavigate(item.page)}
+          >
+            <Icon name={item.icon} size={17} />
+            <span>{t(item.label)}</span>
+          </button>
+        ))}
       </nav>
 
       <div className="topbar-actions">

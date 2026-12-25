@@ -23,8 +23,9 @@ Main process
   detection, probe queue, conversion planning, job execution, updater, and local persistence.
 - **Preload** (`src/preload/`): a small allow-list of IPC methods exposed as `window.api` with
   `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`.
-- **Renderer** (`src/renderer/`): interface, localization, drag and drop, queue presentation, and
-  the built-in comparison player. It never spawns processes or touches the filesystem directly.
+- **Renderer** (`src/renderer/`): interface, localization, drag and drop, queue presentation, the
+  built-in comparison player, and the localized in-app guide. It never spawns processes or touches
+  the filesystem directly.
 - **Shared** (`src/shared/`): types, pure media and color helpers, presets, and small utilities used
   by both sides.
 

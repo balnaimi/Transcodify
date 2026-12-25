@@ -10,6 +10,7 @@ import type {
 } from '../../shared/types'
 import { setUiLanguage } from './i18n'
 import ConvertPage from './components/ConvertPage'
+import GuidePage from './components/GuidePage'
 import SettingsPage from './components/SettingsPage'
 import Topbar, { type Page } from './components/Topbar'
 import UpdateNotice from './components/UpdateNotice'
@@ -23,6 +24,7 @@ export default function App() {
   const [page, setPage] = useState<Page>('convert')
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | null>(null)
+  const mainRef = useRef<HTMLElement | null>(null)
   const [update, setUpdate] = useState<UpdateInfo | null>(null)
   const [updateDismissed, setUpdateDismissed] = useState(false)
   const [theme, setTheme] = useState<ThemePreference>(() => {
@@ -70,6 +72,10 @@ export default function App() {
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(null), 2800)
   }, [])
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 })
+  }, [page])
 
   useEffect(() => {
     void refresh()
@@ -121,7 +127,7 @@ export default function App() {
         theme={theme}
         onChangeTheme={setTheme}
       />
-      <main className="app-main">
+      <main className="app-main" ref={mainRef}>
         {page === 'convert' ? (
           <ConvertPage
             state={state}
@@ -130,6 +136,8 @@ export default function App() {
             onRefresh={refresh}
             onOpenSettings={() => setPage('settings')}
           />
+        ) : page === 'guide' ? (
+          <GuidePage onNavigate={setPage} />
         ) : (
           <SettingsPage
             state={state}

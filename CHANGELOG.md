@@ -13,6 +13,22 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-25
+
+### Added
+
+- An in-app user guide in the Guide tab, available offline in English and Arabic. It covers the
+  quick start, formats and video options, tracks, subtitles and edits, queue controls, comparison
+  and quality checks, settings, troubleshooting, privacy, updates, and licensing, with quick links
+  to the converter and settings.
+- Visual regression coverage for the guide page.
+
+### Changed
+
+- `LICENSE` is now the canonical GPLv3 text. The project-specific GPL-3.0-or-later notice lives in
+  `NOTICE`, which is packaged alongside `LICENSE` and `THIRD-PARTY.md`.
+- Switching pages returns the content scroll position to the top.
+
 ## [1.4.1] - 2026-12-23
 
 ### Changed

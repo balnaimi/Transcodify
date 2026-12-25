@@ -219,6 +219,23 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
           `document.getElementById('color-mode-select').scrollIntoView({ block: 'center' }); true`
         )
       }
+    },
+    {
+      name: 'guide',
+      prepare: async () => {
+        await click(win, `document.querySelector('[data-nav="guide"]').click(); true`)
+        await waitForDom(win, `document.getElementById('guide-formats') !== null`)
+      }
+    },
+    {
+      name: 'guide-ar',
+      prepare: async () => {
+        await click(win, `document.querySelector('.language-button').click(); true`)
+        await waitForDom(
+          win,
+          `document.documentElement.lang === 'ar' && document.getElementById('guide-formats') !== null`
+        )
+      }
     }
   ]
 

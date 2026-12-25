@@ -54,6 +54,8 @@
     "sizeBody": "Set a limit such as 15 MB. The bitrate is calculated from the duration and encoded in two passes, and a short preflight sample estimates size and time before you start.",
     "compareTitle": "See the difference",
     "compareBody": "Play the original and the result side by side, keep the same position, and measure quality with VMAF.",
+    "guideTitle": "The manual is built in",
+    "guideBody": "Open the Guide tab for a practical, bilingual walkthrough of formats, tracks, queue controls, settings, and troubleshooting. It works offline.",
     "privacyTitle": "Private by architecture",
     "privacyBody": "No cloud, no accounts, no telemetry. Network access is limited to the optional update check against GitHub Releases.",
     "privacyStamp": "Your files stay here."

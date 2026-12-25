@@ -2047,6 +2047,187 @@ svg {
 }
 
 /* --------------------------------------------------------------------------
+   Guide
+   -------------------------------------------------------------------------- */
+
+.guide-layout {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.guide-aside {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.guide-toc {
+  padding: 16px;
+}
+
+.guide-toc-title {
+  display: block;
+  margin-bottom: 9px;
+  color: var(--text-soft);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.guide-toc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-toc-item {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 9px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: start;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.guide-toc-item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.guide-local {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-soft);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.guide-local svg {
+  margin-top: 1px;
+  color: var(--link);
+}
+
+.guide-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.guide-quick,
+.guide-section {
+  padding: 19px;
+  scroll-margin-top: 20px;
+}
+
+.guide-hint {
+  margin-top: 14px;
+}
+
+.guide-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface-2);
+}
+
+.guide-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.guide-step-title {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.guide-step-body {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.65;
+}
+
+.guide-terms {
+  display: grid;
+  gap: 0;
+  margin: 15px 0 0;
+  padding: 0;
+}
+
+.guide-term {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.33fr) minmax(0, 1fr);
+  gap: 18px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.guide-term:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.guide-term:last-child {
+  padding-bottom: 0;
+}
+
+.guide-term dt {
+  margin: 0;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.55;
+}
+
+.guide-term dd {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* --------------------------------------------------------------------------
    Dialogs and details
    -------------------------------------------------------------------------- */
 
@@ -2801,6 +2982,27 @@ svg {
   .facts-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .guide-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-aside {
+    position: static;
+  }
+
+  .guide-toc-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .guide-toc-item {
+    width: auto;
+  }
+
+  .guide-local {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
@@ -2827,6 +3029,15 @@ svg {
 
   .link-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-term {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
 }
 
