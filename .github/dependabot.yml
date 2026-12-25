@@ -24,6 +24,12 @@ updates:
           - '*'
         update-types:
           - major
+    ignore:
+      # TypeScript 7 is a major jump; lint tooling (typescript-eslint) does not
+      # support it yet. Revisit when the lint stack supports TypeScript 7.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: '/'
     schedule:
