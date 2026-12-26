@@ -1,6 +1,6 @@
 # Architecture
 
-Transcodify is an offline, Electron-based desktop application. It keeps long-running media work in
+Transcodify is an offline, Electron-based, desktop-only application. It keeps long-running media work in
 the main process and exposes a narrow, typed bridge to a React renderer.
 
 ## Process model

@@ -17,7 +17,7 @@
     "switchLanguage": "Switch to Arabic"
   },
   "hero": {
-    "badge": "Local-first media studio for Linux",
+    "badge": "Local-first media studio for the Linux desktop",
     "title": "Convert anything.",
     "titleAccent": "Upload nothing.",
     "lede": "Transcodify is a calm, fast audio and video converter for Linux. It ships with FFmpeg, runs entirely on your machine, and never asks you to create an account.",

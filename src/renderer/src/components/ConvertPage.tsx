@@ -307,7 +307,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
               disabled={finished.length === 0}
             >
               <Icon name="trash" size={16} />
-              <span className="btn-label">{t('convert.clearFinished')}</span>
+              {t('convert.clearFinished')}
             </button>
             <button
               type="button"
@@ -316,7 +316,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
               disabled={queued.length + active.length === 0}
             >
               <Icon name="close" size={16} />
-              <span className="btn-label">{t('convert.cancelAll')}</span>
+              {t('convert.cancelAll')}
             </button>
             <button
               type="button"

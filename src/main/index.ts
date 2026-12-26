@@ -37,8 +37,8 @@ if (!app.requestSingleInstanceLock()) {
 
 const WIDTH = 1200
 const HEIGHT = 780
-const MIN_WIDTH = 800
-const MIN_HEIGHT = 560
+const MIN_WIDTH = 1120
+const MIN_HEIGHT = 700
 
 function createWindow(): void {
   const icon = app.isPackaged

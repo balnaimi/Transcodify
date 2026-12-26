@@ -13,6 +13,15 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-26
+
+### Changed
+
+- Removed the app's narrow-screen and mobile responsive layouts. The interface always uses the
+  desktop layout, the renderer no longer declares a mobile viewport, and the window minimum size is
+  now 1120 x 700.
+- Clarified in the README and website that Transcodify is a desktop-only Linux application.
+
 ## [1.6.0] - 2026-12-25
 
 ### Added
