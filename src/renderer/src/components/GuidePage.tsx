@@ -35,6 +35,17 @@ export default function GuidePage({ onNavigate }: Props): ReactNode {
 
   const sections: GuideSection[] = [
     {
+      id: 'guide-modes',
+      icon: 'monitor',
+      title: t('guide.modesTitle'),
+      lead: t('guide.modesLead'),
+      items: [
+        { term: t('guide.modesSimpleTerm'), body: t('guide.modesSimpleBody') },
+        { term: t('guide.modesAdvancedTerm'), body: t('guide.modesAdvancedBody') },
+        { term: t('guide.modesSwitchTerm'), body: t('guide.modesSwitchBody') }
+      ]
+    },
+    {
       id: 'guide-formats',
       icon: 'sliders',
       title: t('guide.formatsTitle'),

@@ -4,6 +4,7 @@ import type {
   AppState,
   CollisionPolicy,
   HardwareMode,
+  InterfaceMode,
   Language,
   Settings,
   ThemePreference,
@@ -22,6 +23,7 @@ interface Props {
   onChangeTheme: (theme: ThemePreference) => void
   onChangeLanguage: (language: Language) => Promise<void> | void
   onCheckUpdates: () => Promise<UpdateInfo>
+  mode: InterfaceMode
 }
 
 const CONCURRENCY_CHOICES = [1, 2, 3, 4, 6, 8]
@@ -47,10 +49,12 @@ export default function SettingsPage({
   theme,
   onChangeTheme,
   onChangeLanguage,
-  onCheckUpdates
+  onCheckUpdates,
+  mode
 }: Props) {
   const { t } = useTranslation()
   const { settings, engine } = state
+  const simple = mode === 'simple'
   const [template, setTemplate] = useState(settings.namingTemplate)
   const [detecting, setDetecting] = useState(false)
 
@@ -104,111 +108,130 @@ export default function SettingsPage({
         <div className="page-heading">
           <span className="eyebrow">{t('nav.settings')}</span>
           <h1 className="page-title">{t('settings.title')}</h1>
-          <p className="page-subtitle">{t('settings.subtitle')}</p>
+          <p className="page-subtitle">
+            {simple ? t('settings.subtitleSimple') : t('settings.subtitle')}
+          </p>
         </div>
       </div>
 
+      {simple && (
+        <div className="notice info compact">
+          <Icon name="info" size={17} />
+          <span>{t('settings.simpleNotice')}</span>
+        </div>
+      )}
+
       <div className="settings-grid">
-        <section className="panel settings-card span-2">
-          <div className="card-heading">
-            <span className="panel-icon">
-              <Icon name="cpu" size={18} />
-            </span>
-            <div className="card-heading-copy">
-              <h2 className="panel-title">{t('settings.engineTitle')}</h2>
-              <p className="panel-desc">{t('settings.engineDesc')}</p>
+        {!simple && (
+          <section className="panel settings-card span-2">
+            <div className="card-heading">
+              <span className="panel-icon">
+                <Icon name="cpu" size={18} />
+              </span>
+              <div className="card-heading-copy">
+                <h2 className="panel-title">{t('settings.engineTitle')}</h2>
+                <p className="panel-desc">{t('settings.engineDesc')}</p>
+              </div>
+              <span className={'source-pill' + (engine.available ? ' is-ready' : ' is-missing')}>
+                <span className="source-dot" aria-hidden="true" />
+                {t(`engine.${sourceKey}`)}
+              </span>
             </div>
-            <span className={'source-pill' + (engine.available ? ' is-ready' : ' is-missing')}>
-              <span className="source-dot" aria-hidden="true" />
-              {t(`engine.${sourceKey}`)}
-            </span>
-          </div>
 
-          {!engine.available && (
-            <div className="notice warn">
-              <Icon name="alert" size={17} />
-              <span>{t('engine.missingHint')}</span>
-            </div>
-          )}
-
-          <dl className="facts-grid">
-            <div className="fact">
-              <dt>{t('engine.version')}</dt>
-              <dd>{engine.version || '—'}</dd>
-            </div>
-            <div className="fact">
-              <dt>{t('engine.path')}</dt>
-              <dd className="mono" title={engine.ffmpegPath || undefined}>
-                {engine.ffmpegPath || '—'}
-              </dd>
-            </div>
-            <div className="fact">
-              <dt>{t('engine.videoEncoders')}</dt>
-              <dd>{engine.videoEncoders.length}</dd>
-            </div>
-            <div className="fact">
-              <dt>{t('engine.audioEncoders')}</dt>
-              <dd>{engine.audioEncoders.length}</dd>
-            </div>
-            <div className="fact">
-              <dt>{t('engine.muxers')}</dt>
-              <dd>{engine.muxers.length}</dd>
-            </div>
-          </dl>
-
-          <div className="section-label">{t('engine.accelerators')}</div>
-          {working.length === 0 && broken.length === 0 ? (
-            <div className="notice info compact">
-              <Icon name="info" size={16} />
-              <span>{t('engine.none')}</span>
-            </div>
-          ) : (
-            <div className="chip-row">
-              {working.map((item) => (
-                <span key={item.encoder} className="engine-chip is-working" title={item.detail}>
-                  <span className="engine-chip-dot" aria-hidden="true" />
-                  {item.encoder}
-                </span>
-              ))}
-              {broken.map((item) => (
-                <span key={item.encoder} className="engine-chip is-broken" title={item.detail}>
-                  <span className="engine-chip-dot" aria-hidden="true" />
-                  {item.encoder}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="button-row">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => void redetect()}
-              disabled={detecting}
-            >
-              <Icon name="refresh" size={16} />
-              {detecting ? t('engine.redetecting') : t('engine.redetect')}
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={() => void chooseEngine()}>
-              <Icon name="folder" size={16} />
-              {t('engine.chooseBinary')}
-            </button>
-            {engine.source === 'custom' && (
-              <button type="button" className="btn btn-quiet" onClick={() => void useBundled()}>
-                {t('engine.useBundled')}
-              </button>
+            {!engine.available && (
+              <div className="notice warn">
+                <Icon name="alert" size={17} />
+                <span>{t('engine.missingHint')}</span>
+              </div>
             )}
-          </div>
-        </section>
 
-        <section className="panel settings-card">
+            <dl className="facts-grid">
+              <div className="fact">
+                <dt>{t('engine.version')}</dt>
+                <dd>{engine.version || '—'}</dd>
+              </div>
+              <div className="fact">
+                <dt>{t('engine.path')}</dt>
+                <dd className="mono" title={engine.ffmpegPath || undefined}>
+                  {engine.ffmpegPath || '—'}
+                </dd>
+              </div>
+              <div className="fact">
+                <dt>{t('engine.videoEncoders')}</dt>
+                <dd>{engine.videoEncoders.length}</dd>
+              </div>
+              <div className="fact">
+                <dt>{t('engine.audioEncoders')}</dt>
+                <dd>{engine.audioEncoders.length}</dd>
+              </div>
+              <div className="fact">
+                <dt>{t('engine.muxers')}</dt>
+                <dd>{engine.muxers.length}</dd>
+              </div>
+            </dl>
+
+            <div className="section-label">{t('engine.accelerators')}</div>
+            {working.length === 0 && broken.length === 0 ? (
+              <div className="notice info compact">
+                <Icon name="info" size={16} />
+                <span>{t('engine.none')}</span>
+              </div>
+            ) : (
+              <div className="chip-row">
+                {working.map((item) => (
+                  <span key={item.encoder} className="engine-chip is-working" title={item.detail}>
+                    <span className="engine-chip-dot" aria-hidden="true" />
+                    {item.encoder}
+                  </span>
+                ))}
+                {broken.map((item) => (
+                  <span key={item.encoder} className="engine-chip is-broken" title={item.detail}>
+                    <span className="engine-chip-dot" aria-hidden="true" />
+                    {item.encoder}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="button-row">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => void redetect()}
+                disabled={detecting}
+              >
+                <Icon name="refresh" size={16} />
+                {detecting ? t('engine.redetecting') : t('engine.redetect')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => void chooseEngine()}
+              >
+                <Icon name="folder" size={16} />
+                {t('engine.chooseBinary')}
+              </button>
+              {engine.source === 'custom' && (
+                <button type="button" className="btn btn-quiet" onClick={() => void useBundled()}>
+                  {t('engine.useBundled')}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        <section className={'panel settings-card' + (simple ? ' span-2' : '')}>
           <div className="card-heading">
             <span className="panel-icon">
               <Icon name="folder" size={18} />
             </span>
             <div className="card-heading-copy">
-              <h2 className="panel-title">{t('settings.outputTitle')}</h2>
-              <p className="panel-desc">{t('settings.outputDesc')}</p>
+              <h2 className="panel-title">
+                {simple ? t('settings.outputSimpleTitle') : t('settings.outputTitle')}
+              </h2>
+              <p className="panel-desc">
+                {simple ? t('settings.outputSimpleDesc') : t('settings.outputDesc')}
+              </p>
             </div>
           </div>
 
@@ -217,115 +240,122 @@ export default function SettingsPage({
             <OutputLocationControl settings={settings} onChanged={onChanged} notify={notify} />
           </div>
 
-          <div className="form-row">
-            <div className="field">
-              <label htmlFor="naming-template">{t('settings.naming')}</label>
-              <input
-                id="naming-template"
-                value={template}
-                onChange={(event) => setTemplate(event.target.value)}
-                onBlur={() => void patch({ namingTemplate: template }, t('settings.saved'))}
+          {!simple && (
+            <div className="form-row">
+              <div className="field">
+                <label htmlFor="naming-template">{t('settings.naming')}</label>
+                <input
+                  id="naming-template"
+                  value={template}
+                  onChange={(event) => setTemplate(event.target.value)}
+                  onBlur={() => void patch({ namingTemplate: template }, t('settings.saved'))}
+                />
+                <div className="hint">{t('settings.namingHint')}</div>
+              </div>
+
+              <div className="field">
+                <label htmlFor="collision-select">{t('settings.collision')}</label>
+                <select
+                  id="collision-select"
+                  value={settings.collision}
+                  onChange={(event) =>
+                    void patch(
+                      { collision: event.target.value as CollisionPolicy },
+                      t('settings.saved')
+                    )
+                  }
+                >
+                  {COLLISION_CHOICES.map((choice) => (
+                    <option key={choice} value={choice}>
+                      {t(`settings.collision${choice.charAt(0).toUpperCase()}${choice.slice(1)}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {!simple && (
+          <section className="panel settings-card">
+            <div className="card-heading">
+              <span className="panel-icon">
+                <Icon name="gauge" size={18} />
+              </span>
+              <div className="card-heading-copy">
+                <h2 className="panel-title">{t('settings.performanceTitle')}</h2>
+                <p className="panel-desc">{t('settings.performanceDesc')}</p>
+              </div>
+            </div>
+
+            <div className="form-row">
+              <div className="field">
+                <label htmlFor="concurrency-select">{t('settings.concurrency')}</label>
+                <select
+                  id="concurrency-select"
+                  value={settings.concurrency}
+                  onChange={(event) =>
+                    void patch({ concurrency: Number(event.target.value) }, t('settings.saved'))
+                  }
+                >
+                  {CONCURRENCY_CHOICES.map((choice) => (
+                    <option key={choice} value={choice}>
+                      {choice}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="hardware-default">{t('settings.hardwareDefault')}</label>
+                <select
+                  id="hardware-default"
+                  value={settings.hardware}
+                  onChange={(event) =>
+                    void patch(
+                      { hardware: event.target.value as HardwareMode },
+                      t('settings.saved')
+                    )
+                  }
+                >
+                  <option value="auto">{t('hardwareMode.auto')}</option>
+                  <option value="cpu">{t('hardwareMode.cpu')}</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="toggle-list">
+              <Toggle
+                id="restore-queue"
+                checked={settings.restoreQueue}
+                onChange={(checked) => void patch({ restoreQueue: checked }, t('settings.saved'))}
+                label={t('settings.restoreQueue')}
+                hint={t('settings.restoreQueueHint')}
               />
-              <div className="hint">{t('settings.namingHint')}</div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="collision-select">{t('settings.collision')}</label>
-              <select
-                id="collision-select"
-                value={settings.collision}
-                onChange={(event) =>
-                  void patch(
-                    { collision: event.target.value as CollisionPolicy },
-                    t('settings.saved')
-                  )
+              <Toggle
+                id="notify-finish"
+                checked={settings.notifyOnFinish}
+                onChange={(checked) => void patch({ notifyOnFinish: checked }, t('settings.saved'))}
+                label={t('settings.notifyOnFinish')}
+                hint={t('settings.notifyOnFinishHint')}
+              />
+              <Toggle
+                id="open-output"
+                checked={settings.openOutputWhenDone}
+                onChange={(checked) =>
+                  void patch({ openOutputWhenDone: checked }, t('settings.saved'))
                 }
-              >
-                {COLLISION_CHOICES.map((choice) => (
-                  <option key={choice} value={choice}>
-                    {t(`settings.collision${choice.charAt(0).toUpperCase()}${choice.slice(1)}`)}
-                  </option>
-                ))}
-              </select>
+                label={t('settings.openOutput')}
+              />
+              <Toggle
+                id="delete-source"
+                checked={settings.deleteSource}
+                onChange={(checked) => void patch({ deleteSource: checked }, t('settings.saved'))}
+                label={t('settings.deleteSource')}
+              />
             </div>
-          </div>
-        </section>
-
-        <section className="panel settings-card">
-          <div className="card-heading">
-            <span className="panel-icon">
-              <Icon name="gauge" size={18} />
-            </span>
-            <div className="card-heading-copy">
-              <h2 className="panel-title">{t('settings.performanceTitle')}</h2>
-              <p className="panel-desc">{t('settings.performanceDesc')}</p>
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="field">
-              <label htmlFor="concurrency-select">{t('settings.concurrency')}</label>
-              <select
-                id="concurrency-select"
-                value={settings.concurrency}
-                onChange={(event) =>
-                  void patch({ concurrency: Number(event.target.value) }, t('settings.saved'))
-                }
-              >
-                {CONCURRENCY_CHOICES.map((choice) => (
-                  <option key={choice} value={choice}>
-                    {choice}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="hardware-default">{t('settings.hardwareDefault')}</label>
-              <select
-                id="hardware-default"
-                value={settings.hardware}
-                onChange={(event) =>
-                  void patch({ hardware: event.target.value as HardwareMode }, t('settings.saved'))
-                }
-              >
-                <option value="auto">{t('hardwareMode.auto')}</option>
-                <option value="cpu">{t('hardwareMode.cpu')}</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="toggle-list">
-            <Toggle
-              id="restore-queue"
-              checked={settings.restoreQueue}
-              onChange={(checked) => void patch({ restoreQueue: checked }, t('settings.saved'))}
-              label={t('settings.restoreQueue')}
-              hint={t('settings.restoreQueueHint')}
-            />
-            <Toggle
-              id="notify-finish"
-              checked={settings.notifyOnFinish}
-              onChange={(checked) => void patch({ notifyOnFinish: checked }, t('settings.saved'))}
-              label={t('settings.notifyOnFinish')}
-              hint={t('settings.notifyOnFinishHint')}
-            />
-            <Toggle
-              id="open-output"
-              checked={settings.openOutputWhenDone}
-              onChange={(checked) =>
-                void patch({ openOutputWhenDone: checked }, t('settings.saved'))
-              }
-              label={t('settings.openOutput')}
-            />
-            <Toggle
-              id="delete-source"
-              checked={settings.deleteSource}
-              onChange={(checked) => void patch({ deleteSource: checked }, t('settings.saved'))}
-              label={t('settings.deleteSource')}
-            />
-          </div>
-        </section>
+          </section>
+        )}
 
         <section className="panel settings-card">
           <div className="card-heading">

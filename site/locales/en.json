@@ -58,7 +58,9 @@
     "guideBody": "Open the Guide tab for a practical, bilingual walkthrough of formats, tracks, queue controls, settings, and troubleshooting. It works offline.",
     "privacyTitle": "Private by architecture",
     "privacyBody": "No cloud, no accounts, no telemetry. Network access is limited to the update check against GitHub Releases; checks run at startup and from Settings, and downloads are verified against the published SHA-256.",
-    "privacyStamp": "Your files stay here."
+    "privacyStamp": "Your files stay here.",
+    "modeTitle": "Simple or advanced, your call",
+    "modeBody": "Transcodify opens in Simple view: Format, Preset, and Quality with the queue close at hand. Switch to Advanced in the top bar for resolution, hardware acceleration, remux, target size, tracks, trimming, rotation, color, engine, naming, and performance controls. Your choice is saved."
   },
   "workflow": {
     "eyebrow": "Three steps, no ceremony",

@@ -14,7 +14,10 @@
     "theme": "Theme",
     "language": "Language",
     "guide": "Guide",
-    "primary": "Primary navigation"
+    "primary": "Primary navigation",
+    "interfaceMode": "Interface view",
+    "simpleMode": "Simple",
+    "advancedMode": "Advanced"
   },
   "common": {
     "actions": "Actions",
@@ -147,7 +150,9 @@
     "colorTargetNotice": "This target can't keep HDR or 10-bit color; re-encoding will convert the video to SDR 8-bit.",
     "badgeHdr10": "HDR10",
     "badgeHlg": "HLG",
-    "badgeTenBit": "10-bit"
+    "badgeTenBit": "10-bit",
+    "subtitleSimple": "Add files, choose a format, and convert. Switch to Advanced in the top bar when you need more control.",
+    "simpleHint": "More controls, including audio tracks, subtitles, trimming, and color, are available in the Advanced view."
   },
   "player": {
     "open": "Preview and compare",
@@ -328,7 +333,11 @@
     "security": "Security",
     "license": "License",
     "notifyOnFinish": "Notify when the queue finishes",
-    "notifyOnFinishHint": "Shows a desktop notification after the last job finishes while the window is in the background."
+    "notifyOnFinishHint": "Shows a desktop notification after the last job finishes while the window is in the background.",
+    "subtitleSimple": "Choose where converted files go and how the app looks.",
+    "simpleNotice": "Simple view shows the essentials. Switch to Advanced in the top bar for the FFmpeg engine, naming, performance, and behavior controls.",
+    "outputSimpleTitle": "Output location",
+    "outputSimpleDesc": "Keep converted files next to their source, or choose one folder for everything."
   },
   "errors": {
     "generic": "An unexpected error occurred",
@@ -487,6 +496,14 @@
     "privacyUpdatesTerm": "Updates",
     "privacyUpdatesBody": "The app checks GitHub Releases for updates on startup, and Settings → About has a Check for updates button. When an update is found, the update panel downloads its AppImage into Downloads and verifies the published SHA-256 when one exists; then replace the current AppImage with the downloaded file.",
     "privacyLicenseTerm": "License and source",
-    "privacyLicenseBody": "Transcodify is free software under GPL-3.0-or-later. The Settings page links to the source code, releases, license, security policy, and issue tracker."
+    "privacyLicenseBody": "Transcodify is free software under GPL-3.0-or-later. The Settings page links to the source code, releases, license, security policy, and issue tracker.",
+    "modesTitle": "Simple and advanced views",
+    "modesLead": "Two views share the same workspace. Simple keeps everyday conversions quick; Advanced adds every control. The rest of this guide describes the Advanced view.",
+    "modesSimpleTerm": "Simple view",
+    "modesSimpleBody": "The Convert page shows Format, Preset, and Quality with the queue. Settings keeps output location, language, appearance, and updates.",
+    "modesAdvancedTerm": "Advanced view",
+    "modesAdvancedBody": "Every control is available: resolution, hardware, remux, size target, tracks, trimming, rotation, color, engine, naming, performance, and behavior.",
+    "modesSwitchTerm": "Switching views",
+    "modesSwitchBody": "Use the Simple and Advanced switch in the top bar. Your choice is saved, and switching never removes files, queue items, or settings."
   }
 }

@@ -1,9 +1,17 @@
-import { useCallback, useMemo, useState, type DragEvent, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type DragEvent,
+  type KeyboardEvent
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type {
   AddJobsItem,
   AppState,
   ConvertOptions,
+  InterfaceMode,
   JobEstimate,
   JobInfo,
   JobKind,
@@ -33,6 +41,7 @@ interface Props {
   notify: (message: string) => void
   onRefresh: () => Promise<void>
   onOpenSettings: () => void
+  mode: InterfaceMode
 }
 
 type QueueFilter = 'all' | QueueFilterStatus
@@ -53,10 +62,18 @@ const FILTERS: Array<{ id: QueueFilter; label: string }> = [
   { id: 'failed', label: 'status.failed' }
 ]
 
-export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSettings }: Props) {
+export default function ConvertPage({
+  state,
+  queue,
+  notify,
+  onRefresh,
+  onOpenSettings,
+  mode
+}: Props) {
   const { t } = useTranslation()
   const engine = state.engine
   const jobs = queue.jobs
+  const simple = mode === 'simple'
 
   const targets = useMemo(() => state.targets.filter((item) => item.available), [state.targets])
 
@@ -90,6 +107,10 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
     Record<string, { signature: string; result: JobEstimate }>
   >({})
   const [estimating, setEstimating] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    if (simple) setSelected([])
+  }, [simple])
 
   const detailsJob = detailsJobId ? (jobs.find((job) => job.id === detailsJobId) ?? null) : null
   const playerJob = playerJobId ? (jobs.find((job) => job.id === playerJobId) ?? null) : null
@@ -297,27 +318,33 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
           <div className="page-heading">
             <span className="eyebrow">{t('convert.eyebrow')}</span>
             <h1 className="page-title">{t('convert.title')}</h1>
-            <p className="page-subtitle">{t('convert.subtitle')}</p>
+            <p className="page-subtitle">
+              {simple ? t('convert.subtitleSimple') : t('convert.subtitle')}
+            </p>
           </div>
           <div className="head-actions">
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => void window.api.clearFinished()}
-              disabled={finished.length === 0}
-            >
-              <Icon name="trash" size={16} />
-              {t('convert.clearFinished')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => void window.api.cancelAll()}
-              disabled={queued.length + active.length === 0}
-            >
-              <Icon name="close" size={16} />
-              {t('convert.cancelAll')}
-            </button>
+            {!simple && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={() => void window.api.clearFinished()}
+                  disabled={finished.length === 0}
+                >
+                  <Icon name="trash" size={16} />
+                  {t('convert.clearFinished')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={() => void window.api.cancelAll()}
+                  disabled={queued.length + active.length === 0}
+                >
+                  <Icon name="close" size={16} />
+                  {t('convert.cancelAll')}
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="btn btn-secondary"
@@ -428,7 +455,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                 </div>
               </div>
 
-              {(queued.length > 0 || selected.length > 0) && (
+              {!simple && (queued.length > 0 || selected.length > 0) && (
                 <div className="queue-toolbar">
                   {queued.length > 0 && (
                     <button
@@ -492,20 +519,23 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                         key={job.id}
                         className={
                           'job-card' +
+                          (simple ? ' is-simple' : '') +
                           (isSelected ? ' is-selected' : '') +
                           (job.status === 'running' || job.status === 'paused' ? ' is-running' : '')
                         }
                       >
-                        <label className={'job-check' + (selectable ? '' : ' is-disabled')}>
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            disabled={!selectable}
-                            onChange={() => toggleSelect(job.id)}
-                            aria-label={job.inputName}
-                          />
-                          <span className="job-check-mark" aria-hidden="true" />
-                        </label>
+                        {!simple && (
+                          <label className={'job-check' + (selectable ? '' : ' is-disabled')}>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              disabled={!selectable}
+                              onChange={() => toggleSelect(job.id)}
+                              aria-label={job.inputName}
+                            />
+                            <span className="job-check-mark" aria-hidden="true" />
+                          </label>
+                        )}
 
                         <div className="job-content">
                           <div className="job-heading">
@@ -527,9 +557,15 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                                 </span>
                                 <span>{formatBytes(job.inputSizeBytes)}</span>
                                 {job.media && <span>{formatDuration(job.media.durationSec)}</span>}
-                                {job.media?.video?.codec && <span>{job.media.video.codec}</span>}
-                                {job.media?.audio?.codec && <span>{job.media.audio.codec}</span>}
-                                {colorBadge && <span className="kind-pill">{colorBadge}</span>}
+                                {!simple && job.media?.video?.codec && (
+                                  <span>{job.media.video.codec}</span>
+                                )}
+                                {!simple && job.media?.audio?.codec && (
+                                  <span>{job.media.audio.codec}</span>
+                                )}
+                                {!simple && colorBadge && (
+                                  <span className="kind-pill">{colorBadge}</span>
+                                )}
                               </div>
                             </div>
                             <span className={'status-badge status-' + job.status}>
@@ -546,12 +582,12 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                             <div className="job-plan-meta">
                               <span>{targetLabel}</span>
                               <span>{t(`quality.${job.options.quality}`)}</span>
-                              {hasResolution && (
+                              {!simple && hasResolution && (
                                 <span>
                                   {t(`resolution.${resolutionKey(job.options.resolution)}`)}
                                 </span>
                               )}
-                              {job.options.remux && (
+                              {!simple && job.options.remux && (
                                 <span
                                   className={
                                     'mini-badge ' + (job.remuxPossible ? 'is-good' : 'is-warn')
@@ -562,7 +598,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                                     : t('convert.remuxImpossible')}
                                 </span>
                               )}
-                              {job.status === 'queued' && (
+                              {!simple && job.status === 'queued' && (
                                 <button
                                   type="button"
                                   className="estimate-action"
@@ -581,7 +617,8 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                             </div>
                           </div>
 
-                          {currentEstimate &&
+                          {!simple &&
+                            currentEstimate &&
                             currentEstimate.seconds !== null &&
                             currentEstimate.sizeBytes !== null &&
                             job.status === 'queued' && (
@@ -614,8 +651,8 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                               <strong>{Math.round(job.progress.percent)}%</strong>
                               {job.status === 'running' && (
                                 <>
-                                  <span>{formatSpeed(job.progress.speed)}</span>
-                                  {job.progress.fps ? (
+                                  {!simple && <span>{formatSpeed(job.progress.speed)}</span>}
+                                  {!simple && job.progress.fps ? (
                                     <span>{formatFps(job.progress.fps)}</span>
                                   ) : null}
                                   {job.progress.etaSec !== null && (
@@ -642,16 +679,18 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                         </div>
 
                         <div className="job-actions">
-                          <button
-                            type="button"
-                            className="action-button"
-                            title={t('player.open')}
-                            aria-label={t('player.open')}
-                            data-action="preview"
-                            onClick={() => setPlayerJobId(job.id)}
-                          >
-                            <Icon name="play" size={15} />
-                          </button>
+                          {!simple && (
+                            <button
+                              type="button"
+                              className="action-button"
+                              title={t('player.open')}
+                              aria-label={t('player.open')}
+                              data-action="preview"
+                              onClick={() => setPlayerJobId(job.id)}
+                            >
+                              <Icon name="play" size={15} />
+                            </button>
+                          )}
                           {job.status === 'running' && (
                             <button
                               type="button"
@@ -714,7 +753,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
                               <Icon name="folder" size={15} />
                             </button>
                           )}
-                          {(job.command || job.log || job.error) && (
+                          {!simple && (job.command || job.log || job.error) && (
                             <button
                               type="button"
                               className="action-button"
@@ -768,6 +807,7 @@ export default function ConvertPage({ state, queue, notify, onRefresh, onOpenSet
               scope={optionsScope}
               count={editableJobs.length}
               media={editableJobs.length === 1 ? editableJobs[0].media : null}
+              simple={simple}
               onChange={changeOptions}
               onClearSelection={() => setSelected([])}
             />

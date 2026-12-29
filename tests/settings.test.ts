@@ -16,6 +16,15 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({}, FALLBACK).language).toBe('en')
   })
 
+  it('defaults to the simple interface and can switch to advanced', () => {
+    expect(DEFAULT_SETTINGS.interfaceMode).toBe('simple')
+    expect(normalizeSettings({}, FALLBACK).interfaceMode).toBe('simple')
+    expect(normalizeSettings({ interfaceMode: 'advanced' }, FALLBACK).interfaceMode).toBe(
+      'advanced'
+    )
+    expect(normalizeSettings({ interfaceMode: 'nonsense' }, FALLBACK).interfaceMode).toBe('simple')
+  })
+
   it('can switch the interface to Arabic', () => {
     expect(normalizeSettings({ language: 'ar' }, FALLBACK).language).toBe('ar')
   })

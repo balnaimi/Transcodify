@@ -12,6 +12,7 @@ describe('GuidePage', () => {
     expect(screen.getByText('Add media')).toBeTruthy()
     for (const id of [
       'guide-quick',
+      'guide-modes',
       'guide-formats',
       'guide-tracks',
       'guide-queue',

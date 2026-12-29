@@ -236,6 +236,27 @@ export async function runVisualCheck(win: BrowserWindow): Promise<void> {
           `document.documentElement.lang === 'ar' && document.getElementById('guide-formats') !== null`
         )
       }
+    },
+    {
+      name: 'simple-convert',
+      prepare: async () => {
+        await click(win, `document.querySelector('.language-button').click(); true`)
+        await waitForDom(win, `document.documentElement.lang === 'en'`)
+        await click(win, `document.querySelector('[data-mode="simple"]').click(); true`)
+        await waitForDom(
+          win,
+          `document.querySelector('[data-mode="simple"]')?.getAttribute('aria-pressed') === 'true'`
+        )
+        await click(win, `document.querySelector('[data-nav="convert"]').click(); true`)
+        await waitForDom(win, `document.querySelector('.options-panel.is-simple') !== null`)
+      }
+    },
+    {
+      name: 'simple-settings',
+      prepare: async () => {
+        await click(win, `document.querySelector('[data-nav="settings"]').click(); true`)
+        await waitForDom(win, `document.querySelector('.settings-page') !== null`)
+      }
     }
   ]
 

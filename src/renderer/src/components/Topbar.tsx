@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Language, ThemePreference } from '../../../shared/types'
+import type { InterfaceMode, Language, ThemePreference } from '../../../shared/types'
 import { Icon, type IconName } from '../icons'
 import { BrandMark } from './Brand'
 
@@ -11,9 +11,16 @@ interface Props {
   onNavigate: (page: Page) => void
   language: Language
   onChangeLanguage: (language: Language) => void
+  interfaceMode: InterfaceMode
+  onChangeInterfaceMode: (mode: InterfaceMode) => void
   theme: ThemePreference
   onChangeTheme: (theme: ThemePreference) => void
 }
+
+const MODES: Array<{ value: InterfaceMode; label: string }> = [
+  { value: 'simple', label: 'nav.simpleMode' },
+  { value: 'advanced', label: 'nav.advancedMode' }
+]
 
 const THEMES: Array<{ value: ThemePreference; icon: 'monitor' | 'sun' | 'moon'; label: string }> = [
   { value: 'system', icon: 'monitor', label: 'nav.themeSystem' },
@@ -32,6 +39,8 @@ export default function Topbar({
   onNavigate,
   language,
   onChangeLanguage,
+  interfaceMode,
+  onChangeInterfaceMode,
   theme,
   onChangeTheme
 }: Props): ReactNode {
@@ -65,6 +74,21 @@ export default function Topbar({
       </nav>
 
       <div className="topbar-actions">
+        <div className="mode-switch" role="group" aria-label={t('nav.interfaceMode')}>
+          {MODES.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              className={'mode-switch-item' + (interfaceMode === item.value ? ' is-active' : '')}
+              aria-pressed={interfaceMode === item.value}
+              data-mode={item.value}
+              onClick={() => onChangeInterfaceMode(item.value)}
+            >
+              {t(item.label)}
+            </button>
+          ))}
+        </div>
+
         <button
           type="button"
           className="language-button"

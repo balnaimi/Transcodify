@@ -1,5 +1,8 @@
 export type Language = 'ar' | 'en'
 
+/** The amount of interface shown on the Convert and Settings pages. */
+export type InterfaceMode = 'simple' | 'advanced'
+
 export type ThemePreference = 'system' | 'light' | 'dark'
 
 /** How the encoder is chosen: automatic hardware detection or software only. */
@@ -65,6 +68,8 @@ export type CodecFamily =
 
 export interface Settings {
   language: Language
+  /** Simple keeps the main page to Format, Preset, and Quality; Advanced shows every control. */
+  interfaceMode: InterfaceMode
   outputMode: OutputMode
   /** Folder used when outputMode is 'fixed'. */
   outputDir: string | null

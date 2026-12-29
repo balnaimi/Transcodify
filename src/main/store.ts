@@ -1,10 +1,18 @@
 import { promises as fs } from 'fs'
 import path from 'path'
-import type { CollisionPolicy, HardwareMode, Language, OutputMode, Settings } from '../shared/types'
+import type {
+  CollisionPolicy,
+  HardwareMode,
+  InterfaceMode,
+  Language,
+  OutputMode,
+  Settings
+} from '../shared/types'
 import { getDataDir } from './paths'
 
 export const DEFAULT_SETTINGS: Settings = {
   language: 'en',
+  interfaceMode: 'simple',
   outputMode: 'source',
   outputDir: null,
   namingTemplate: '{name}',
@@ -24,6 +32,10 @@ function settingsPath(): string {
 
 function asLanguage(value: unknown): Language | null {
   return value === 'ar' || value === 'en' ? value : null
+}
+
+function asInterfaceMode(value: unknown): InterfaceMode | null {
+  return value === 'simple' || value === 'advanced' ? value : null
 }
 
 function asCollision(value: unknown): CollisionPolicy | null {
@@ -55,6 +67,7 @@ function asNullableString(value: unknown): string | null {
 export function normalizeSettings(raw: unknown, fallback: Settings): Settings {
   const input = (raw ?? {}) as Record<string, unknown>
   const language = asLanguage(input.language)
+  const interfaceMode = asInterfaceMode(input.interfaceMode)
   const collision = asCollision(input.collision)
   const hardware = asHardware(input.hardware)
   const concurrency = asPositiveInt(input.concurrency, 1, 8)
@@ -71,6 +84,7 @@ export function normalizeSettings(raw: unknown, fallback: Settings): Settings {
 
   return {
     language: language ?? fallback.language,
+    interfaceMode: interfaceMode ?? fallback.interfaceMode,
     outputMode: outputMode === 'fixed' && !outputDir ? 'source' : outputMode,
     outputDir,
     namingTemplate,

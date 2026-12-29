@@ -38,7 +38,7 @@ for (const folder of ['Transcodify', 'transcodify']) {
   mkdirSync(path.join(profile, folder), { recursive: true })
   writeFileSync(
     path.join(profile, folder, 'settings.json'),
-    JSON.stringify({ language: 'en' }, null, 2)
+    JSON.stringify({ language: 'en', interfaceMode: 'advanced' }, null, 2)
   )
 }
 

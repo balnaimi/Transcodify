@@ -33,6 +33,10 @@ interface into a control panel.
 
 ## Features
 
+- **Simple and advanced views.** Simple is the default: Format, Preset, and Quality stay in reach
+  alongside the queue. Switch to Advanced in the top bar for resolution, hardware, remux, target
+  size, track selection, trimming, rotation, color, engine, naming, and performance controls. The
+  choice is saved.
 - **36 checked output targets.** MP4, MKV, WebM, MOV, AVI, MPEG-TS, FLV, WMV, OGV, 3GP, GIF,
   WebP, APNG, MP3, AAC, Opus, Vorbis, FLAC, WAV, AIFF, AC-3, E-AC-3, MP2, WMA, AMR, and ALAC.
 - **Remux without re-encoding.** Change the container in seconds when the source codecs fit.

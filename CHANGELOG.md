@@ -13,6 +13,22 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-29
+
+### Added
+
+- Simple and Advanced interface views with a switch in the top bar. Simple keeps the Convert page to
+  Format, Preset, Quality, and essential queue actions, and keeps Settings to output location,
+  language, appearance, and updates. Advanced exposes resolution, hardware selection, remux, target
+  size, track selection, trimming, rotation, color handling, job details, and the engine, naming,
+  performance, and behavior cards. The choice is saved with the settings.
+- A Guide section that explains both views and how to switch between them.
+
+### Changed
+
+- Simple is the default view. Settings saved by older versions without a view choice also open in
+  Simple, and switching views keeps queued files, jobs, and saved settings intact.
+
 ## [1.6.1] - 2026-12-26
 
 ### Changed

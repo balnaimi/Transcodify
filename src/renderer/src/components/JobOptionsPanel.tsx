@@ -40,6 +40,8 @@ interface Props {
   count: number
   /** Streams of the single file being edited, when one is available. */
   media: MediaInfo | null
+  /** Keep only the everyday controls: preset, format, and quality. */
+  simple?: boolean
   onChange: (patch: Partial<ConvertOptions>) => void
   onClearSelection: () => void
 }
@@ -77,6 +79,7 @@ export default function JobOptionsPanel({
   scope,
   count,
   media,
+  simple = false,
   onChange,
   onClearSelection
 }: Props) {
@@ -184,7 +187,7 @@ export default function JobOptionsPanel({
         : t('convert.optionsDefaultsDesc')
 
   return (
-    <div className="panel options-panel">
+    <div className={'panel options-panel' + (simple ? ' is-simple' : '')}>
       <div className="options-head">
         <div>
           <div className="panel-title">{title}</div>
@@ -288,7 +291,14 @@ export default function JobOptionsPanel({
           </select>
         </div>
 
-        {!audioOnly && (
+        {simple && (
+          <div className="notice info compact">
+            <Icon name="info" size={16} />
+            <span>{t('convert.simpleHint')}</span>
+          </div>
+        )}
+
+        {!simple && !audioOnly && (
           <div className="form-row">
             <div className="field">
               <label htmlFor="resolution-select">{t('convert.resolution')}</label>
@@ -319,7 +329,7 @@ export default function JobOptionsPanel({
           </div>
         )}
 
-        {sizeCapable && (
+        {!simple && sizeCapable && (
           <div className="size-target">
             <div className="check-row">
               <label>
@@ -354,35 +364,41 @@ export default function JobOptionsPanel({
           </div>
         )}
 
-        <div className="field">
-          <label htmlFor="hardware-select">{t('convert.hardware')}</label>
-          <select
-            id="hardware-select"
-            value={options.hardware}
-            onChange={(event) => emit({ hardware: event.target.value === 'cpu' ? 'cpu' : 'auto' })}
-          >
-            <option value="auto">{t('hardwareMode.auto')}</option>
-            <option value="cpu">{t('hardwareMode.cpu')}</option>
-          </select>
-        </div>
+        {!simple && (
+          <div className="field">
+            <label htmlFor="hardware-select">{t('convert.hardware')}</label>
+            <select
+              id="hardware-select"
+              value={options.hardware}
+              onChange={(event) =>
+                emit({ hardware: event.target.value === 'cpu' ? 'cpu' : 'auto' })
+              }
+            >
+              <option value="auto">{t('hardwareMode.auto')}</option>
+              <option value="cpu">{t('hardwareMode.cpu')}</option>
+            </select>
+          </div>
+        )}
 
-        <div className="check-row">
-          <label>
-            <input
-              type="checkbox"
-              checked={options.remux}
-              onChange={(event) => emit({ remux: event.target.checked })}
-            />
-            <span>{t('convert.remux')}</span>
-          </label>
-          <div className="hint">{t('convert.remuxHint')}</div>
-        </div>
+        {!simple && (
+          <div className="check-row">
+            <label>
+              <input
+                type="checkbox"
+                checked={options.remux}
+                onChange={(event) => emit({ remux: event.target.checked })}
+              />
+              <span>{t('convert.remux')}</span>
+            </label>
+            <div className="hint">{t('convert.remuxHint')}</div>
+          </div>
+        )}
 
-        {options.remux && <div className="hint">{t('convert.remuxTracksHint')}</div>}
+        {!simple && options.remux && <div className="hint">{t('convert.remuxTracksHint')}</div>}
 
-        <div className="section-label">{t('convert.tracksTitle')}</div>
+        {!simple && <div className="section-label">{t('convert.tracksTitle')}</div>}
 
-        {current && current.audioEncoder !== null && hasAnyAudio && (
+        {!simple && current && current.audioEncoder !== null && hasAnyAudio && (
           <div className="field">
             <label htmlFor="audio-tracks-select">{t('convert.audioTracks')}</label>
             <select
@@ -423,7 +439,7 @@ export default function JobOptionsPanel({
           </div>
         )}
 
-        {hasAnyVideo && current && subtitleMode !== 'none' && (
+        {!simple && hasAnyVideo && current && subtitleMode !== 'none' && (
           <div className="field">
             <label htmlFor="subtitles-select">{t('convert.subtitles')}</label>
             <select
@@ -470,7 +486,7 @@ export default function JobOptionsPanel({
           </div>
         )}
 
-        {current && current.audioEncoder !== null && hasAnyAudio && (
+        {!simple && current && current.audioEncoder !== null && hasAnyAudio && (
           <div className="check-row">
             <label>
               <input
@@ -485,7 +501,7 @@ export default function JobOptionsPanel({
           </div>
         )}
 
-        {hasAnyVideo && current?.group === 'video' && current.videoEncoder !== null && (
+        {!simple && hasAnyVideo && current?.group === 'video' && current.videoEncoder !== null && (
           <div className="field">
             <label htmlFor="rotate-select">{t('convert.rotate')}</label>
             <select
@@ -503,7 +519,7 @@ export default function JobOptionsPanel({
           </div>
         )}
 
-        {showColorField && (
+        {!simple && showColorField && (
           <div className="field">
             <label htmlFor="color-mode-select">{t('convert.colorMode')}</label>
             <select
@@ -523,55 +539,57 @@ export default function JobOptionsPanel({
           </div>
         )}
 
-        {showColorNotice && (
+        {!simple && showColorNotice && (
           <div className="notice info compact">
             <Icon name="info" size={16} />
             <span>{t('convert.colorTargetNotice')}</span>
           </div>
         )}
 
-        <div className="form-row">
-          <div className="field">
-            <label htmlFor="trim-start">{t('convert.trimStart')}</label>
-            <input
-              id="trim-start"
-              type="number"
-              min={0}
-              step={0.1}
-              value={options.trimStartSec ?? ''}
-              onChange={(event) => {
-                const value = event.target.value.trim()
-                if (value === '') {
-                  emit({ trimStartSec: null })
-                  return
-                }
-                const seconds = Number(value)
-                if (Number.isFinite(seconds)) emit({ trimStartSec: Math.max(0, seconds) })
-              }}
-            />
+        {!simple && (
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="trim-start">{t('convert.trimStart')}</label>
+              <input
+                id="trim-start"
+                type="number"
+                min={0}
+                step={0.1}
+                value={options.trimStartSec ?? ''}
+                onChange={(event) => {
+                  const value = event.target.value.trim()
+                  if (value === '') {
+                    emit({ trimStartSec: null })
+                    return
+                  }
+                  const seconds = Number(value)
+                  if (Number.isFinite(seconds)) emit({ trimStartSec: Math.max(0, seconds) })
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="trim-end">{t('convert.trimEnd')}</label>
+              <input
+                id="trim-end"
+                type="number"
+                min={0}
+                step={0.1}
+                value={options.trimEndSec ?? ''}
+                onChange={(event) => {
+                  const value = event.target.value.trim()
+                  if (value === '') {
+                    emit({ trimEndSec: null })
+                    return
+                  }
+                  const seconds = Number(value)
+                  if (Number.isFinite(seconds)) emit({ trimEndSec: Math.max(0, seconds) })
+                }}
+              />
+            </div>
           </div>
-          <div className="field">
-            <label htmlFor="trim-end">{t('convert.trimEnd')}</label>
-            <input
-              id="trim-end"
-              type="number"
-              min={0}
-              step={0.1}
-              value={options.trimEndSec ?? ''}
-              onChange={(event) => {
-                const value = event.target.value.trim()
-                if (value === '') {
-                  emit({ trimEndSec: null })
-                  return
-                }
-                const seconds = Number(value)
-                if (Number.isFinite(seconds)) emit({ trimEndSec: Math.max(0, seconds) })
-              }}
-            />
-          </div>
-        </div>
-        <div className="hint">{t('convert.trimHint')}</div>
-        {trimInvalid && <div className="field-error">{t('convert.trimInvalid')}</div>}
+        )}
+        {!simple && <div className="hint">{t('convert.trimHint')}</div>}
+        {!simple && trimInvalid && <div className="field-error">{t('convert.trimInvalid')}</div>}
 
         {silentVideo && (
           <div className="notice warn compact">

@@ -83,6 +83,10 @@ and verifies it against the published SHA-256 before reporting success.
 - Theme preference is stored in `localStorage`; the interface follows the system setting by
   default. The visual system is defined by CSS custom properties in
   `src/renderer/src/styles/global.css`.
+- `settings.interfaceMode` stores the Simple or Advanced view. Simple is the default: the Convert
+  page shows Format, Preset, Quality, and essential queue controls, and Settings keeps output
+  location, appearance, and About. Advanced reveals every conversion and settings control.
+  Switching views never changes queued files, jobs, or saved settings.
 
 ## Release and update flow
 

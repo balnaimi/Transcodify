@@ -132,7 +132,8 @@ function renderPanel(
   kinds: JobKind[],
   options: Partial<ConvertOptions> = {},
   media: MediaInfo | null = null,
-  onChange: (patch: Partial<ConvertOptions>) => void = () => undefined
+  onChange: (patch: Partial<ConvertOptions>) => void = () => undefined,
+  simple = false
 ) {
   return render(
     <JobOptionsPanel
@@ -142,6 +143,7 @@ function renderPanel(
       scope={kinds.length > 0 ? 'queue' : 'defaults'}
       count={kinds.length > 0 ? 1 : 0}
       media={media}
+      simple={simple}
       onChange={onChange}
       onClearSelection={() => undefined}
     />
@@ -325,5 +327,29 @@ describe('JobOptionsPanel', () => {
     const options = screen.getAllByRole('option').map((item) => item.textContent)
     expect(options).toContain('MP4 (H.264 + AAC)')
     expect(options).toContain('MP3')
+  })
+
+  it('keeps the simple view to preset, format, and quality', () => {
+    const { container } = renderPanel(
+      ['video'],
+      { targetId: 'mp4-h264' },
+      VIDEO_MEDIA,
+      undefined,
+      true
+    )
+    expect(container.querySelector('.options-panel.is-simple')).toBeTruthy()
+    expect(screen.getByLabelText(/Preset/)).toBeTruthy()
+    expect(screen.getByLabelText(/Format/)).toBeTruthy()
+    expect(screen.getByLabelText(/Quality/)).toBeTruthy()
+    expect(screen.getByText(/available in the Advanced view/)).toBeTruthy()
+    expect(screen.queryByLabelText(/Resolution/)).toBeNull()
+    expect(screen.queryByLabelText(/Acceleration/)).toBeNull()
+    expect(screen.queryByLabelText(/Copy without re-encoding/)).toBeNull()
+    expect(screen.queryByText('Target an output size')).toBeNull()
+    expect(screen.queryByLabelText(/Audio tracks/)).toBeNull()
+    expect(screen.queryByLabelText(/Subtitles/)).toBeNull()
+    expect(screen.queryByLabelText(/Normalize loudness/)).toBeNull()
+    expect(screen.queryByLabelText(/HDR/)).toBeNull()
+    expect(screen.queryByLabelText(/Trim start/)).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type {
   AppState,
+  InterfaceMode,
   JobInfo,
   Language,
   QueueSnapshot,
@@ -121,6 +122,12 @@ export default function App() {
     await refresh()
   }
 
+  const changeInterfaceMode = async (interfaceMode: InterfaceMode) => {
+    if (interfaceMode === state.settings.interfaceMode) return
+    await window.api.updateSettings({ interfaceMode })
+    await refresh()
+  }
+
   return (
     <div className="app-shell">
       <Topbar
@@ -128,6 +135,8 @@ export default function App() {
         onNavigate={setPage}
         language={state.settings.language}
         onChangeLanguage={changeLanguage}
+        interfaceMode={state.settings.interfaceMode}
+        onChangeInterfaceMode={changeInterfaceMode}
         theme={theme}
         onChangeTheme={setTheme}
       />
@@ -139,6 +148,7 @@ export default function App() {
             notify={notify}
             onRefresh={refresh}
             onOpenSettings={() => setPage('settings')}
+            mode={state.settings.interfaceMode}
           />
         ) : page === 'guide' ? (
           <GuidePage onNavigate={setPage} />
@@ -151,6 +161,7 @@ export default function App() {
             onChangeTheme={setTheme}
             onChangeLanguage={changeLanguage}
             onCheckUpdates={checkUpdates}
+            mode={state.settings.interfaceMode}
           />
         )}
       </main>
