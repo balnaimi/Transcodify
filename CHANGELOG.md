@@ -15,7 +15,8 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Clarified in the README and website that Transcodify is built for personal use and learning.
+- Clarified in the README and website that Transcodify is a personal project shaped around the
+  author's own needs and shared publicly for others to use or learn from.
 
 ## [1.7.0] - 2026-12-29
 

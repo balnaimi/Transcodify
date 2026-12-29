@@ -4,7 +4,7 @@
   },
   "meta": {
     "title": "Transcodify — Private, offline media conversion",
-    "description": "Transcodify is a calm, offline audio and video converter for Linux, built for personal use and learning. Bundled FFmpeg, hardware acceleration, a real queue, and no accounts or telemetry."
+    "description": "Transcodify is a calm, offline audio and video converter for Linux. A personal project built for its author's own use while learning to build software, shared in case it is useful to others."
   },
   "languageName": "العربية",
   "nav": {
@@ -20,7 +20,7 @@
     "badge": "Local-first media studio for the Linux desktop",
     "title": "Convert anything.",
     "titleAccent": "Upload nothing.",
-    "lede": "Transcodify is a calm, fast audio and video converter for Linux, built for personal use and learning. It ships with FFmpeg, runs entirely on your machine, and never asks you to create an account.",
+    "lede": "Transcodify is a calm, fast audio and video converter for Linux. I built it for my own use while learning to build software, shaped around my own needs rather than everyone else's. I share it publicly in case someone wants something similar or wants to learn from it. It ships with FFmpeg, runs entirely on your machine, and never asks you to create an account.",
     "download": "Download for Linux",
     "source": "View the source",
     "note": "AppImage · English and Arabic · GPL-3.0-or-later",

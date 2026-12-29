@@ -27,9 +27,13 @@
 
 ![Transcodify conversion queue](site/assets/screenshots/app-convert.png)
 
-Transcodify is a redesigned successor to Tahweel. It is a desktop-only Linux application built for
-personal use and learning. It bundles FFmpeg, runs every conversion on your machine, and keeps the
-controls close without turning the interface into a control panel.
+Transcodify is a redesigned successor to Tahweel. It is a desktop-only Linux application that bundles
+FFmpeg, runs every conversion on your machine, and keeps the controls close without turning the
+interface into a control panel.
+
+> **A personal project.** I built Transcodify for my own use while learning to build software. It is
+> shaped around my own needs rather than a general audience, and I share it publicly in case someone
+> wants something similar or wants to learn from it.
 
 ## Features
 
