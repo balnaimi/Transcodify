@@ -13,6 +13,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Clarified in the README and website that Transcodify is built for personal use and learning.
+
 ## [1.7.0] - 2026-12-29
 
 ### Added
